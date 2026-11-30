@@ -90,14 +90,14 @@ main > * + * { margin-top: 0; }
 .ticker span { display:inline-flex; gap:8px; align-items:center; padding-right:34px; white-space:nowrap; }
 .ticker b { font-weight:600; text-decoration:underline; text-underline-offset:3px; }
 .ticker i { font-style:normal; opacity:.6; }
-.site-header { width:100%; height:56px; display:flex; align-items:center; justify-content:center; max-width:none; margin:0 auto; padding:0 26px; animation: headerReveal .6s var(--ease-out) both; position:relative; isolation:isolate; background:#F3EACB; }
-.site-header::before { content:""; position:absolute; z-index:-1; inset:0 calc((100vw - 100%)/-2); background:#F3EACB; }
+.site-header { width:100%; height:76px; display:flex; align-items:center; justify-content:center; max-width:none; margin:0 auto; padding:0 26px; animation: headerReveal .6s var(--ease-out) both; position:relative; isolation:isolate; background:#FFFFFF; }
+.site-header::before { content:""; position:absolute; z-index:-1; inset:0 calc((100vw - 100%)/-2); background:#FFFFFF; }
 .nav-links { display:flex; gap:28px; font-size:11px; text-transform:uppercase; letter-spacing:.13em; font-family: Montserrat, sans-serif; font-weight: 700; }
 .nav-links--right { justify-content:flex-end; }
-.wordmark { position:relative; z-index:2; display:inline-flex; align-items:center; justify-content:center; width:132px; height:48px; padding:4px 6px; margin:0 auto; }
+.wordmark { position:relative; z-index:2; display:inline-flex; align-items:center; justify-content:center; width:200px; height:72px; padding:2px 6px; margin:0 auto; }
 .wordmark img { display:block; width:100%; height:100%; object-fit:contain; object-position:center; mix-blend-mode:multiply; }
 .wordmark--inverse img { filter:none; mix-blend-mode:multiply; }
-.header-actions { display:flex; justify-content:center; align-items:center; gap:2px; order:2; position:absolute; z-index:3; right:12px; top:50%; transform:translateY(-50%); }
+.header-actions { display:flex; justify-content:center; align-items:center; gap:4px; order:2; position:absolute; z-index:3; right:16px; top:50%; transform:translateY(-50%); }
 .mobile-menu { display:grid; position:absolute; left:16px; right:auto; top:50%; transform:translateY(-50%); order:0; }
 .mobile-category-menu { display:block; width:0; height:0; }
 .site-header:has(.mobile-category-menu__panel--open) { z-index:50; }
@@ -1027,8 +1027,10 @@ body.mobile-category-menu-open { overflow:hidden; overflow-x:hidden; }
 .header-overlay--login { background:rgba(10,22,18,.55); animation:loginOverlayIn 500ms cubic-bezier(.22,1,.36,1) both; }
 .header-overlay--login.is-closing { animation:loginOverlayOut 500ms cubic-bezier(.22,1,.36,1) both; pointer-events:none; }
 @keyframes accountModalIn { from { opacity:0; transform:translate(-50%, -48%) scale(.98); } to { opacity:1; transform:translate(-50%, -50%) scale(1); } }
-.icon-button { display:grid; place-items:center; width:26px; height:26px; border:0; background:transparent; padding:0; transition:opacity .18s ease; }
+.icon-button { display:grid; place-items:center; width:32px; height:32px; border:0; background:transparent; padding:0; transition:opacity .18s ease; }
 .icon-button svg { width:15px; height:15px; stroke-width:1.8; }
+.header-actions .icon-button svg { width:20px; height:20px; }
+.mobile-menu svg { width:24px; height:24px; }
 .icon-button:hover, .icon-button:focus-visible { transform:none; opacity:.65; }
 .mobile-menu:hover, .mobile-menu:focus-visible { transform:translateY(-50%); }
 .category-nav { width:100%; background:#FFFFFF; padding:20px 20px 18px; }
@@ -4722,4 +4724,20 @@ h2 { margin:0; font:800 clamp(28px, 3.5vw, 52px)/.95 Playfair Display,serif; let
     min-height: 78px;
     margin: 0;
   }
+}
+
+@media (max-width: 640px) {
+  .site-header { height:72px; padding:0 8px; }
+  .wordmark { width:128px; height:68px; padding:2px 4px; }
+  .header-actions { right:8px; gap:2px; }
+  .header-actions .icon-button { box-sizing:border-box; width:27px; height:44px; margin:0; padding:0; }
+  .header-actions .icon-button svg { width:19px; height:19px; }
+  .mobile-menu { box-sizing:border-box; left:8px; width:40px; height:44px; margin:0; padding:0; }
+}
+
+@media (max-width: 360px) {
+  .wordmark { width:96px; height:60px; }
+  .header-actions { gap:0; }
+  .header-actions .icon-button { width:24px; }
+  .header-actions .icon-button svg { width:18px; height:18px; }
 }
