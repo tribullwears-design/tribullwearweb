@@ -803,9 +803,11 @@ async function startServer() {
 
   app.get("/api/products/:id/side-images", async (req, res) => {
     try {
-      const product = await getProduct(req.params.id);
+      const [product, images] = await Promise.all([
+        getProduct(req.params.id),
+        listProductSideImages(req.params.id),
+      ]);
       if (!product) return res.status(404).json({ error: "Product not found" });
-      const images = await listProductSideImages(product.id);
       res.set("Cache-Control", "no-store");
       return res.json({
         images: images.map((image, index) => image ? productSideImageUrl(product.id, index, image.version) : null),
@@ -943,13 +945,15 @@ async function startServer() {
 
   app.get("/api/products/:id/side-images/:index/image", async (req, res) => {
     try {
-      const product = await getProduct(req.params.id);
-      if (!product) return res.status(404).json({ error: "Product not found" });
       const index = Number(req.params.index);
       if (!Number.isInteger(index) || index < 0 || index >= MAX_PRODUCT_SIDE_IMAGES) {
         return res.status(400).json({ error: "Product side image index is invalid" });
       }
-      const image = await getProductSideImage(product.id, index);
+      const [product, image] = await Promise.all([
+        getProduct(req.params.id),
+        getProductSideImage(req.params.id, index),
+      ]);
+      if (!product) return res.status(404).json({ error: "Product not found" });
       if (!image) return res.status(404).json({ error: "Product side image not found" });
       const isVersioned = req.query.v === image.version;
       res.set("Cache-Control", isVersioned ? "public, max-age=31536000, immutable" : "public, max-age=60");

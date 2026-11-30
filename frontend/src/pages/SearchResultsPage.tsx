@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import StorefrontHeader from "../components/StorefrontHeader";
 import ProductPrice from "../components/ProductPrice";
+import ProductCardImage from "../components/ProductCardImage";
 import type { Product } from "../../../shared/products";
 import { fetchProducts, productHref, refreshProducts } from "../lib/products";
 import { resolveOriginalPrice } from "../lib/productPrice";
@@ -19,7 +20,7 @@ function SearchResultCard({ product }: { product: Product }) {
     >
       <article className="search-page__card parallax-tilt">
         <div className="search-page__image">
-          <img src={product.image} alt={product.name} className="product-image-primary" decoding="async" />
+          <ProductCardImage productId={product.id} src={product.image} alt={product.name} decoding="async" />
         </div>
         <div className="search-page__card-info">
           <span>{category.replace(/-/g, " ")}</span>

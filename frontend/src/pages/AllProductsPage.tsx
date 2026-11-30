@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Heart, ShoppingCart } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import StorefrontHeader from "../components/StorefrontHeader";
+import ProductCardImage from "../components/ProductCardImage";
 import ProductPrice from "../components/ProductPrice";
 import { animateAddToWishlist } from "../lib/wishlistAnimation";
 import { toggleWishlistItem } from "../lib/wishlist";
@@ -228,10 +229,10 @@ export default function AllProductsPage() {
                     className="all-products-card__product-link"
                     aria-label={`View ${product.name}`}
                   >
-                    <img
+                    <ProductCardImage
+                      productId={product.id}
                       src={product.image}
                       alt={product.name}
-                      className="product-image-primary"
                       loading="lazy"
                       fetchPriority="low"
                       decoding="async"

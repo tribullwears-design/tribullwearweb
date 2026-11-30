@@ -10,6 +10,7 @@ import { animateAddToWishlist } from "../lib/wishlistAnimation";
 import { toggleWishlistItem } from "../lib/wishlist";
 import type { Product } from "../../../shared/products";
 import ProductPrice from "../components/ProductPrice";
+import ProductCardImage from "../components/ProductCardImage";
 import MovingNavbar from "../components/MovingNavbar";
 import { fetchProducts, productHref, refreshProducts } from "../lib/products";
 import { useSiteLogo } from "../contexts/SiteLogoContext";
@@ -203,7 +204,7 @@ export default function ProductsPage() {
                 }}
               >
                 <div className="catalog-product-card__image">
-                  <img src={product.image} alt={product.name} className="product-image-primary" decoding="async" />
+                  <ProductCardImage productId={product.id} src={product.image} alt={product.name} decoding="async" />
                   <button
                     type="button"
                     className={`catalog-product-card__wishlist ${isWishlisted ? "is-active" : ""}`}

@@ -52,10 +52,6 @@ export default function SiteFooter({ className = "" }: SiteFooterProps) {
             <Link href="/faqs">FAQs</Link>
             <Link href={footerInfoPaths.account}>My Account</Link>
           </div>
-          <div className="footer__badges">
-            <Link className="footer__badge" href={footerInfoPaths.shipping}><span className="footer__badge-icon">↗</span><span className="footer__badge-label">Free Shipping</span></Link>
-            <Link className="footer__badge" href={footerInfoPaths.exchange}><span className="footer__badge-icon">↻</span><span className="footer__badge-label">No Returns or Refunds — Exchange Only</span></Link>
-          </div>
         </div>
 
         <div className="footer__col">

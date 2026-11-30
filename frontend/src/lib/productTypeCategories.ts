@@ -13,12 +13,30 @@ export const productTypeCategoriesUpdatedEvent = "tribull-product-type-categorie
 let cachedProductTypeCategories: ProductTypeCategory[] | undefined;
 let pendingProductTypeRequest: Promise<ProductTypeCategory[]> | undefined;
 
+const legacyProductTypeIcons: Record<string, string> = {
+  "round-neck": "/products/roundneckicon.png",
+  oversized: "/products/oversizedicon.png",
+  "acid-oversized": "/products/acidoverwashicon.png",
+  hoodie: "/products/hoodieicon.png",
+};
+
+function resolveProductTypeIcons(categories: ProductTypeCategory[]) {
+  const defaultIcons = new Map(defaultProductTypeCategories.map(({ id, image }) => [id, image]));
+  return categories.map((category) => {
+    const defaultImage = defaultIcons.get(category.id);
+    if (category.image && category.image !== legacyProductTypeIcons[category.id]) return category;
+    if (defaultImage === undefined) return category;
+    return { ...category, image: defaultImage };
+  });
+}
+
 async function readResponse(response: Response): Promise<ProductTypeCategory[]> {
   if (!response.ok) {
     const details = await response.json().catch(() => undefined) as { error?: string } | undefined;
     throw new Error(details?.error || `Product type categories request failed (${response.status})`);
   }
-  return response.json() as Promise<ProductTypeCategory[]>;
+  const categories = await response.json() as ProductTypeCategory[];
+  return resolveProductTypeIcons(categories);
 }
 
 export function fetchProductTypeCategories() {

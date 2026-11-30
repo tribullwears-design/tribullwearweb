@@ -6,13 +6,13 @@ import MobileCategoryMenu from "../components/MobileCategoryMenu";
 import HeaderActions from "../components/HeaderActions";
 import MovingNavbar from "../components/MovingNavbar";
 import ProductPrice from "../components/ProductPrice";
+import ProductCardImage from "../components/ProductCardImage";
 import { defaultCategoryHierarchy, getStorefrontCategoryHierarchy, getStorefrontHomeCategories, useCategoryHierarchy, type CategoryHierarchy } from "../lib/categoryHierarchy";
 import { getShowcaseProductImage } from "../lib/storefrontProductImage";
 import { fetchProducts, getEligibleStorefrontProducts, productHref, refreshProducts } from "../lib/products";
 import { getBestSellingProducts, getNewArrivals } from "../lib/homeProducts";
 import type { StorefrontProduct } from "../lib/products";
 import { loadCategoryBanner } from "../lib/categoryBanners";
-import { featureImagesUpdatedEvent, loadFeatureImages, type FeatureImages } from "../lib/featureImages";
 import { fetchPublicReviews, type PublicReview } from "../lib/reviews";
 import { useSiteLogo } from "../contexts/SiteLogoContext";
 
@@ -24,6 +24,18 @@ const brandAssets = {
   games: "/products/games.png",
   motorsports: "/products/motosports.jpg",
 };
+
+const corporateProductImages = [
+  { src: "/products/corporate.png", alt: "White corporate polo with Your Logo" },
+  { src: "/products/corporate1.png", alt: "Black corporate polo with Your Logo" },
+] as const;
+
+const customizeProductImages = [
+  { src: "/products/customize.png", alt: "White t-shirt with Your Design" },
+  { src: "/products/customize1.png", alt: "White hoodie with Your Design" },
+  { src: "/products/customize2.png", alt: "Black t-shirt with Your Design" },
+  { src: "/products/customize3.png", alt: "Black hoodie with Your Design" },
+] as const;
 
 const whatsappUrl = (message: string) => `https://wa.me/916385400605?text=${encodeURIComponent(message)}`;
 
@@ -50,17 +62,44 @@ function Reveal({ children, className = "", id }: {
   return <div id={id} className={className}>{children}</div>;
 }
 
-function ProductCard({ item, showMeta = true, href, originalPrice, loading = "lazy" }: { item: string[]; showMeta?: boolean; href: string; originalPrice?: number; loading?: "eager" | "lazy" }) {
+function ProductCard({ productId, item, showMeta = true, href, originalPrice, loading = "lazy" }: { productId: string; item: string[]; showMeta?: boolean; href: string; originalPrice?: number; loading?: "eager" | "lazy" }) {
   return (
     <Link href={href} className="product-card-link" aria-label={`Browse products, including ${item[1]}`} draggable={false}>
       <article className="product-card">
         <div className="product-card__image">
-          <img src={item[0]} alt={item[1]} loading={loading} fetchPriority={loading === "eager" ? "high" : "auto"} decoding="async" draggable={false} />
+          <ProductCardImage productId={productId} src={item[0]} alt={item[1]} loading={loading} fetchPriority={loading === "eager" ? "high" : "auto"} decoding="async" draggable={false} />
         </div>
         {showMeta && <div className="product-card__meta"><h3>{item[1]}</h3><ProductPrice sellingPrice={item[2]} originalPrice={originalPrice} productName={item[1]} /></div>}
       </article>
     </Link>
   );
+}
+
+function AutoProductSlideshow({ images }: { images: readonly { src: string; alt: string }[] }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [loadedImages, setLoadedImages] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (loadedImages.length !== images.length) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((index) => (index + 1) % images.length);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [images.length, loadedImages.length]);
+
+  return images.map((image, index) => (
+    <img
+      key={image.src}
+      src={image.src}
+      alt={image.alt}
+      aria-hidden={index !== activeIndex}
+      className={`cooperate-option__slideshow-image ${index === activeIndex ? "is-active" : ""}`}
+      loading="lazy"
+      decoding="async"
+      onLoad={() => setLoadedImages((loaded) => loaded.includes(image.src) ? loaded : [...loaded, image.src])}
+      onError={() => console.error(`Product slideshow image failed to load: ${image.src}`)}
+    />
+  ));
 }
 
 export default function Home() {
@@ -73,19 +112,16 @@ export default function Home() {
   const [submittedReviews, setSubmittedReviews] = useState<PublicReview[]>([]);
   const [reviewsLoaded, setReviewsLoaded] = useState(false);
   const [reviewsError, setReviewsError] = useState("");
-  const [isReviewsBookOpen, setIsReviewsBookOpen] = useState(false);
-  const [currentReviewIndex, setCurrentReviewIndex] = useState(0);
-  const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
-  const [reviewTurnDirection, setReviewTurnDirection] = useState<"forward" | "backward">("forward");
+  const [customerReviewsScrollable, setCustomerReviewsScrollable] = useState(false);
   const [homeBanner, setHomeBanner] = useState<Awaited<ReturnType<typeof loadCategoryBanner>>>(null);
   const [homeBannerImageLoaded, setHomeBannerImageLoaded] = useState(false);
   const [homeBannerImageFailed, setHomeBannerImageFailed] = useState(false);
-  const [featureImages, setFeatureImages] = useState<FeatureImages>({ customize: null, corporate: null });
   const pageRef = useRef<HTMLDivElement>(null);
   const lifestyleSectionRef = useRef<HTMLElement>(null);
   const lifestyleTrackRef = useRef<HTMLDivElement>(null);
   const lifestyleViewportRef = useRef<HTMLDivElement>(null);
   const lifestyleSlideRef = useRef<HTMLDivElement>(null);
+  const customerReviewTrackRef = useRef<HTMLDivElement>(null);
   const [lifestyleIndex, setLifestyleIndex] = useState(0);
   const [lifestyleStep, setLifestyleStep] = useState(0);
   const [lifestyleVisibleCount, setLifestyleVisibleCount] = useState(3);
@@ -127,45 +163,6 @@ export default function Home() {
       window.removeEventListener("pointerup", clearDrag);
       window.removeEventListener("pointercancel", clearDrag);
       window.removeEventListener("blur", clearDrag);
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    let loadingImages = false;
-    const refreshFeatureImages = async (refresh = false) => {
-      if (loadingImages) return;
-      loadingImages = true;
-      try {
-        const images = await loadFeatureImages(refresh);
-        if (active) {
-          setFeatureImages(images);
-        }
-      } catch (error: unknown) {
-        console.error("Could not load homepage feature images.", error);
-      } finally {
-        loadingImages = false;
-      }
-    };
-    void refreshFeatureImages();
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === "tribull-feature-images-updated") void refreshFeatureImages(true);
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") void refreshFeatureImages();
-    };
-    const onFeatureImagesUpdated = () => void refreshFeatureImages(true);
-    const onFocus = () => void refreshFeatureImages();
-    window.addEventListener(featureImagesUpdatedEvent, onFeatureImagesUpdated);
-    window.addEventListener("storage", onStorage);
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      active = false;
-      window.removeEventListener(featureImagesUpdatedEvent, onFeatureImagesUpdated);
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
 
@@ -361,11 +358,13 @@ export default function Home() {
   const eligibleProducts = hierarchy.loaded ? getEligibleStorefrontProducts(catalogProducts, hierarchy) : catalogProducts;
   const arrivals = getNewArrivals(eligibleProducts, hierarchy);
   const arrivalCards = arrivals.map((product) => ({
+    productId: product.id,
     item: [product.image, product.name, `₹${product.price.toLocaleString("en-IN")}`],
     href: productHref(product),
     originalPrice: product.originalPrice,
   }));
   const bestSellingCards = getBestSellingProducts(eligibleProducts, hierarchy).map((product) => ({
+      productId: product.id,
       item: [product.image, product.name, `₹${product.price.toLocaleString("en-IN")}`],
       href: productHref(product),
       originalPrice: product.originalPrice,
@@ -380,15 +379,26 @@ export default function Home() {
       displayPhotos: uploadedPhotos.length ? uploadedPhotos : [fallbackProduct?.image || getShowcaseProductImage(index)],
     };
   });
-  const activeReviewIndex = Math.min(currentReviewIndex, Math.max(customerReviews.length - 1, 0));
-  const activeReview = customerReviews[activeReviewIndex];
-  const activePhotoIndex = Math.min(currentPhotoIndex, Math.max((activeReview?.displayPhotos.length || 1) - 1, 0));
-  const turnReviewPage = (direction: "forward" | "backward") => {
-    const nextIndex = activeReviewIndex + (direction === "forward" ? 1 : -1);
-    if (nextIndex < 0 || nextIndex >= customerReviews.length) return;
-    setCurrentPhotoIndex(0);
-    setReviewTurnDirection(direction);
-    setCurrentReviewIndex(nextIndex);
+  useEffect(() => {
+    const track = customerReviewTrackRef.current;
+    if (!track) return;
+    const updateScrollable = () => setCustomerReviewsScrollable(track.scrollWidth > track.clientWidth + 1);
+    updateScrollable();
+    const observer = new ResizeObserver(updateScrollable);
+    observer.observe(track);
+    window.addEventListener("resize", updateScrollable);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateScrollable);
+    };
+  }, [customerReviews.length]);
+
+  const scrollCustomerReviews = (direction: -1 | 1) => {
+    const track = customerReviewTrackRef.current;
+    const card = track?.querySelector<HTMLElement>(".customer-review-card");
+    if (!track || !card) return;
+    const gap = Number.parseFloat(getComputedStyle(track).columnGap) || 0;
+    track.scrollBy({ left: direction * (card.offsetWidth + gap), behavior: "smooth" });
   };
 
   return (
@@ -472,8 +482,9 @@ export default function Home() {
               </div>
             </Reveal>
             <div className="product-grid product-grid--featured">
-              {arrivalCards.map(({ item, href, originalPrice }, idx) => (
+              {arrivalCards.map(({ productId, item, href, originalPrice }, idx) => (
                 <ProductCard
+                  productId={productId}
                   item={item}
                   key={`${item[1]}-${idx}`}
                   href={href}
@@ -494,8 +505,9 @@ export default function Home() {
               </div>
             </Reveal>
             <div className="product-grid product-grid--image-only product-grid--featured">
-              {bestSellingCards.map(({ item, href, originalPrice }, idx) => (
+              {bestSellingCards.map(({ productId, item, href, originalPrice }, idx) => (
                 <ProductCard
+                  productId={productId}
                   item={item}
                   key={`${item[1]}-${idx}`}
                   href={href}
@@ -515,7 +527,7 @@ export default function Home() {
                 <p>Anything &amp; Anything for<br />your Teams / Office</p>
                 <a className="button cooperate-option__button" href={whatsappUrl("Hi Tribull, I would like to shop for my team.")} target="_blank" rel="noreferrer">+ Shop for your Team</a>
               </div>
-              <img key={featureImages.corporate || "/products/hoodieicon.png"} src={featureImages.corporate || "/products/hoodieicon.png"} alt="Corporate team apparel" loading="lazy" decoding="async" />
+              <AutoProductSlideshow images={corporateProductImages} />
             </Reveal>
             <Reveal className="cooperate-option cooperate-option--custom" id="customize">
               <div className="cooperate-option__copy">
@@ -523,7 +535,7 @@ export default function Home() {
                 <p>Design your own t-shirts<br />hoodies &amp; more.</p>
                 <a className="button cooperate-option__button" href={whatsappUrl("Hi Tribull, I would like to customize T-shirts and hoodies.")} target="_blank" rel="noreferrer">+ Customize Now</a>
               </div>
-              <img key={featureImages.customize || getShowcaseProductImage(1)} src={featureImages.customize || getShowcaseProductImage(1)} alt="Custom apparel design" loading="lazy" decoding="async" />
+              <AutoProductSlideshow images={customizeProductImages} />
             </Reveal>
           </div>
         </div>
@@ -536,15 +548,14 @@ export default function Home() {
           </Reveal>
           <Reveal className="essentials-grid essentials-grid--compact">
             {[
-              { label: "Oversized", productType: "oversized", alt: "Black oversized T-shirt front and back views", imageIndex: 0, theme: "oversized" },
-              { label: "Hoodie", productType: "hoodie", alt: "Black hoodie front and back views", imageIndex: 2, theme: "hoodie" },
+              { label: "Oversized", productType: "oversized", video: "/products/videos/Video-02.mp4", theme: "oversized" },
+              { label: "Hoodie", productType: "hoodie", video: "/products/videos/generation-85912466-6fa9-4ee1-a208-d646a5f4e003.mp4", theme: "hoodie" },
             ].map((item) => {
-              const image = getShowcaseProductImage(item.imageIndex);
               return (
                 <Link key={item.label} href={`/products?type=${encodeURIComponent(item.productType)}`} className={`essential-card essential-card--${item.theme} parallax-tilt`}>
                   <div className="essential-card__visual">
                     <div className="essential-card__backdrop" aria-hidden="true" />
-                    <img src={image} alt={item.alt} loading="lazy" decoding="async" />
+                    <video src={item.video} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
                   </div>
                   <span>{item.label}</span>
                 </Link>
@@ -558,143 +569,38 @@ export default function Home() {
             <h2 id="customer-reviews-heading">Our Customers Feel</h2>
           </div>
           <div className="customer-reviews__carousel">
-            <div className="customer-reviews__grid">
-              {customerReviews.length ? (
-                <article className={cls("customer-review-card", isReviewsBookOpen ? "customer-review-card--open" : null)}>
-                  {isReviewsBookOpen && activeReview ? (
-                    <div className="customer-review-book customer-review-book--open" role="group" aria-label="Customer review book">
-                      <span className="customer-review-book__pages">
-                        <span
-                          className="customer-review-book__page customer-review-book__page--left"
-                          onClick={() => turnReviewPage("backward")}
-                        >
-                          <span className="customer-review-book__photo-frame" key={`${activeReview.id}-${activePhotoIndex}`}>
-                            <img
-                              className="customer-review-book__photo"
-                              src={activeReview.displayPhotos[activePhotoIndex]}
-                              alt={activeReview.hasCustomerPhotos ? `${activeReview.customerName}'s photo ${activePhotoIndex + 1} with their ${activeReview.productName} review` : activeReview.productName}
-                              loading="lazy"
-                              decoding="async"
-                            />
-                          </span>
-                          {activeReview.displayPhotos.length > 1 && (
-                            <span
-                              className="customer-review-book__photo-controls"
-                              onClick={(event) => event.stopPropagation()}
-                            >
-                              <button
-                                className="customer-review-book__photo-button"
-                                type="button"
-                                aria-label="Previous customer photo"
-                                disabled={activePhotoIndex === 0}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setCurrentPhotoIndex((index) => Math.max(index - 1, 0));
-                                }}
-                              >
-                                <ArrowLeft size={17} aria-hidden="true" />
-                              </button>
-                              <span className="customer-review-book__photo-count" aria-live="polite">
-                                PHOTO {activePhotoIndex + 1} OF {activeReview.displayPhotos.length}
-                              </span>
-                              <button
-                                className="customer-review-book__photo-button"
-                                type="button"
-                                aria-label="Next customer photo"
-                                disabled={activePhotoIndex >= activeReview.displayPhotos.length - 1}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setCurrentPhotoIndex((index) => Math.min(index + 1, activeReview.displayPhotos.length - 1));
-                                }}
-                              >
-                                <ArrowRight size={17} aria-hidden="true" />
-                              </button>
-                            </span>
-                          )}
-                        </span>
-                        <span
-                          className={`customer-review-book__page customer-review-book__page--right customer-review-book__page--turn-${reviewTurnDirection}`}
-                          key={activeReview.id}
-                          onClick={() => turnReviewPage("forward")}
-                        >
-                          <span className="customer-review-book__review">
-                            <span className="customer-review-book__eyebrow">Customer review {activeReviewIndex + 1}</span>
-                            <span className="customer-review-book__name">{activeReview.customerName}</span>
-                            <span className="customer-review-book__stars" role="img" aria-label={`${activeReview.rating} out of 5 stars`}>
-                              {Array.from({ length: 5 }, (_, starIndex) => <Star key={starIndex} size={18} fill={starIndex < activeReview.rating ? "currentColor" : "none"} aria-hidden="true" />)}
-                            </span>
-                            <span className="customer-review-book__product">{activeReview.productName}</span>
-                            <span className="customer-review-book__quote">“{activeReview.comment}”</span>
-                          </span>
-                          <span
-                            className="customer-review-book__page-controls"
-                            onClick={(event) => event.stopPropagation()}
-                          >
-                            <button
-                              className="customer-review-book__page-button"
-                              type="button"
-                              aria-label="Previous review"
-                              disabled={activeReviewIndex === 0}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                turnReviewPage("backward");
-                              }}
-                            >
-                              <ArrowLeft size={17} aria-hidden="true" />
-                            </button>
-                            <span className="customer-review-book__page-count" aria-live="polite">PAGE {activeReviewIndex + 1} OF {customerReviews.length}</span>
-                            <button
-                              className="customer-review-book__page-button"
-                              type="button"
-                              aria-label="Next review"
-                              disabled={activeReviewIndex >= customerReviews.length - 1}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                turnReviewPage("forward");
-                              }}
-                            >
-                              <ArrowRight size={17} aria-hidden="true" />
-                            </button>
-                            <button
-                              className="customer-review-book__close"
-                              type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setIsReviewsBookOpen(false);
-                                setCurrentReviewIndex(0);
-                                setCurrentPhotoIndex(0);
-                              }}
-                            >
-                              Close book <span aria-hidden="true">×</span>
-                            </button>
-                          </span>
-                        </span>
-                      </span>
+            {customerReviewsScrollable && (
+              <div className="customer-reviews__controls">
+                <button className="customer-reviews__control" type="button" aria-label="Previous customer reviews" onClick={() => scrollCustomerReviews(-1)}>
+                  <ArrowLeft size={18} aria-hidden="true" />
+                </button>
+                <button className="customer-reviews__control" type="button" aria-label="Next customer reviews" onClick={() => scrollCustomerReviews(1)}>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+            <div className="customer-reviews__grid" ref={customerReviewTrackRef} aria-label="Customer reviews">
+              {customerReviews.length ? customerReviews.map((review) => (
+                <article className="customer-review-card" key={review.id}>
+                  <img
+                    className="customer-review-card__photo"
+                    src={review.displayPhotos[0]}
+                    alt={review.hasCustomerPhotos ? `${review.customerName}'s photo with their ${review.productName} review` : review.productName}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <div className="customer-review-card__details">
+                    <h3 className="customer-review-card__name">{review.customerName}</h3>
+                    <div className="customer-review-card__stars" role="img" aria-label={`${review.rating} out of 5 stars`}>
+                      {Array.from({ length: 5 }, (_, starIndex) => (
+                        <Star key={starIndex} size={16} fill={starIndex < review.rating ? "currentColor" : "none"} aria-hidden="true" />
+                      ))}
                     </div>
-                  ) : (
-                    <button
-                      className="customer-review-book"
-                      type="button"
-                      aria-expanded={false}
-                      aria-label="Open all customer reviews"
-                      onClick={() => {
-                        setCurrentReviewIndex(0);
-                        setCurrentPhotoIndex(0);
-                        setReviewTurnDirection("forward");
-                        setIsReviewsBookOpen(true);
-                      }}
-                    >
-                      <span className="customer-review-book__cover">
-                        <span className="customer-review-book__cover-kicker">TRIBULL · CUSTOMER STORIES</span>
-                        <span className="customer-review-book__cover-title">REVIEWS</span>
-                        <span className="customer-review-book__cover-ornament" aria-hidden="true">✦</span>
-                        <span className="customer-review-book__cover-count">{customerReviews.length} {customerReviews.length === 1 ? "STORY" : "STORIES"}</span>
-                        <span className="customer-review-book__cover-hint">Tap to open</span>
-                      </span>
-                    </button>
-                  )}
+                    <p className="customer-review-card__product">{review.productName}</p>
+                    <p className="customer-review-card__comment">“{review.comment}”</p>
+                  </div>
                 </article>
-              ) : reviewsLoaded ? (
+              )) : reviewsLoaded ? (
                 <p className="customer-reviews__status" role={reviewsError ? "alert" : "status"}>
                   {reviewsError || "No customer reviews yet."}
                 </p>

@@ -10,6 +10,7 @@ import MobileCategoryMenu from "../components/MobileCategoryMenu";
 import HeaderActions from "../components/HeaderActions";
 import MovingNavbar from "../components/MovingNavbar";
 import ProductPrice from "../components/ProductPrice";
+import ProductCardImage from "../components/ProductCardImage";
 import { useSiteLogo } from "../contexts/SiteLogoContext";
 import { useRouteLoading } from "../contexts/RouteLoadingContext";
 import { useProductTypeCategories } from "../lib/productTypeCategories";
@@ -168,7 +169,7 @@ function ProductCard({ item, isWishlisted, onWishlist, onAddToCart, isAdded }: {
         className="category-page__card category-cinema-product cursor-pointer hover:shadow-lg transition-shadow"
       >
         <div className="category-catalog-card__image-wrap">
-          <img src={item.image} alt={item.name} className="category-page__image" loading="lazy" fetchPriority="low" decoding="async" />
+          <ProductCardImage productId={item.id} src={item.image} alt={item.name} className="category-page__image" loading="lazy" fetchPriority="low" decoding="async" />
           <button
             type="button"
             className={`category-catalog-card__wishlist ${isWishlisted ? "is-active" : ""}`}
@@ -333,12 +334,10 @@ function CategoryProductsView({ categorySlug, entrySlug }: { categorySlug: strin
     } catch {
       // Keep the existing quantity cart usable if metadata storage is unavailable.
     }
-    setCart((current) => {
-      const nextCart = { ...current, [key]: (current[key] || 0) + 1 };
-      window.localStorage.setItem("tribull-cart", JSON.stringify(nextCart));
-      window.dispatchEvent(new Event("tribull-cart-updated"));
-      return nextCart;
-    });
+    const nextCart = { ...cart, [key]: (cart[key] || 0) + 1 };
+    window.localStorage.setItem("tribull-cart", JSON.stringify(nextCart));
+    setCart(nextCart);
+    window.dispatchEvent(new Event("tribull-cart-updated"));
     setAddedProduct(key);
     window.setTimeout(() => setAddedProduct((current) => current === key ? null : current), 1200);
   };
@@ -441,7 +440,7 @@ function DynamicBestSelling({ categorySlug, entrySlugs }: { categorySlug: string
     <div className="category-best-selling-grid">
       {products.map((item) => (
         <Link key={item.id} href={productHref(item)} className="product-card">
-          <div className="product-card__image"><img src={item.image} alt={item.name} loading="lazy" fetchPriority="low" decoding="async" /></div>
+          <div className="product-card__image"><ProductCardImage productId={item.id} src={item.image} alt={item.name} loading="lazy" fetchPriority="low" decoding="async" /></div>
         </Link>
       ))}
     </div>

@@ -7,6 +7,7 @@ export const MAX_PRODUCT_SIDE_IMAGES = 6;
 export const MAX_PRODUCT_COLOR_IMAGES = MAX_PRODUCT_GALLERY_IMAGES;
 export const MAX_PRODUCT_SIDE_IMAGE_BYTES = 6 * 1024 * 1024;
 const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+let sideImagesIndexPromise: Promise<void> | undefined;
 let colorImagesIndexPromise: Promise<void> | undefined;
 
 type ProductSideImageDocument = {
@@ -64,7 +65,13 @@ function validateImageData(image: unknown): asserts image is string {
 
 async function getCollection(): Promise<Collection<ProductSideImageDocument>> {
   const collection = (await getDatabase()).collection<ProductSideImageDocument>("product_side_images");
-  await collection.createIndex({ productId: 1, index: 1 }, { unique: true });
+  sideImagesIndexPromise ||= collection.createIndex({ productId: 1, index: 1 }, { unique: true })
+    .then(() => undefined)
+    .catch((error: unknown) => {
+      sideImagesIndexPromise = undefined;
+      throw error;
+    });
+  await sideImagesIndexPromise;
   return collection;
 }
 

@@ -2,6 +2,7 @@ import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, M
 import HeaderActions from "../components/HeaderActions";
 import MobileCategoryMenu from "../components/MobileCategoryMenu";
 import ProductPrice from "../components/ProductPrice";
+import ProductCardImage from "../components/ProductCardImage";
 import MovingNavbar from "../components/MovingNavbar";
 import { resolveOriginalPrice, type OriginalPriceFields } from "../lib/productPrice";
 import { fetchProducts, getCachedProducts, productHref, productIdFromRouteParam, type StorefrontProduct } from "../lib/products";
@@ -673,7 +674,6 @@ export default function ProductDetailPage() {
             aria-label="Product gallery"
           >
             <div className="product-detail-gallery__status">
-              <span className="product-detail-gallery__label">Tribull Studio</span>
               <span className="product-detail-gallery__count">
                 {isSideImagesLoading
                   ? "Loading"
@@ -846,7 +846,7 @@ export default function ProductDetailPage() {
             </div>
 
             <div className="product-detail-cta-row">
-              <button type="button" className="product-detail-add-to-cart" onClick={checkoutCurrentProduct} disabled={isOutOfStock || !product.detailsLoaded}>
+              <button type="button" className="product-detail-add-to-cart product-detail-buy-now" onClick={checkoutCurrentProduct} disabled={isOutOfStock || !product.detailsLoaded}>
                 {isOutOfStock ? null : <ShoppingBag size={18} />}
                 {isOutOfStock ? "Out of stock" : "Buy now"}
                 {!isOutOfStock && <ArrowRight size={18} />}
@@ -931,7 +931,7 @@ export default function ProductDetailPage() {
               >
                 <Link href={productHref(recommendation)}>
                   <div className="product-detail-recommendation-card__image">
-                    <img src={recommendation.image} alt={recommendation.name} className="product-image-primary" decoding="async" />
+                    <ProductCardImage productId={recommendation.id} src={recommendation.image} alt={recommendation.name} decoding="async" />
                   </div>
                 </Link>
                 <div className="product-detail-recommendation-card__details">

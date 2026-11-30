@@ -61,17 +61,13 @@
 
 .product-detail-gallery__status {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   margin-bottom: 14px;
   color: rgba(27, 54, 45, .68);
   font-size: 11px;
   letter-spacing: .12em;
   text-transform: uppercase;
-}
-
-.product-detail-gallery__label {
-  font-weight: 700 !important;
 }
 
 .product-detail-gallery__body {
@@ -524,6 +520,23 @@
 
 .product-detail-add-to-cart:hover {
   background: #285243;
+}
+
+@keyframes productBuyNowShake {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  20%, 60% { translate: -2px 0; rotate: -1deg; }
+  40%, 80% { translate: 2px 0; rotate: 1deg; }
+}
+
+.product-detail-buy-now:not(:disabled) {
+  animation: productBuyNowShake 600ms ease-in-out infinite;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-detail-buy-now {
+    animation: none;
+  }
 }
 
 .product-detail-wishlist {

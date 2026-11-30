@@ -6,8 +6,8 @@ export type ProductTypeCategory = {
 };
 
 export const defaultProductTypeCategories: ProductTypeCategory[] = [
-  { id: "round-neck", label: "Round Neck", image: "/products/roundneckicon.png", isVisible: true },
-  { id: "oversized", label: "Oversized", image: "/products/oversizedicon.png", isVisible: true },
-  { id: "acid-oversized", label: "Acid Oversized", image: "/products/acidoverwashicon.png", isVisible: true },
-  { id: "hoodie", label: "Hoodie", image: "/products/hoodieicon.png", isVisible: true },
+  { id: "round-neck", label: "Round Neck", image: "", isVisible: true },
+  { id: "oversized", label: "Oversized", image: "/products/icons/oversizedicon.png", isVisible: true },
+  { id: "acid-oversized", label: "Acid Oversized", image: "/products/icons/acidoverwashicon.png", isVisible: true },
+  { id: "hoodie", label: "Hoodie", image: "/products/icons/hoodieicon.png", isVisible: true },
 ];
