@@ -31,9 +31,9 @@ const corporateProductImages = [
 ] as const;
 
 const customizeProductImages = [
-  { src: "/products/customize.png", alt: "White t-shirt with Your Design" },
+  { src: "/products/customize.png", alt: "White oversized t-shirt with Your Design" },
+  { src: "/products/customize2.png", alt: "Black oversized t-shirt with Your Design" },
   { src: "/products/customize1.png", alt: "White hoodie with Your Design" },
-  { src: "/products/customize2.png", alt: "Black t-shirt with Your Design" },
   { src: "/products/customize3.png", alt: "Black hoodie with Your Design" },
 ] as const;
 
