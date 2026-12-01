@@ -90,8 +90,8 @@ export default function AllReviewsPage() {
                     >
                       <img
                         className="all-reviews-page__image"
-                        src={product?.image || getShowcaseProductImage(index)}
-                        alt={review.productName}
+                        src={review.photoUrl || product?.image || getShowcaseProductImage(index)}
+                        alt={review.photoUrl ? `${review.customerName}'s photo with their ${review.productName} review` : review.productName}
                         loading="lazy"
                         decoding="async"
                       />
@@ -108,15 +108,6 @@ export default function AllReviewsPage() {
                       </div>
                       <p className="customer-review-card__product">{review.productName}</p>
                       <p className="customer-review-card__comment">“{review.comment}”</p>
-                      {review.photoUrl && (
-                        <img
-                          className="all-reviews-page__customer-photo"
-                          src={review.photoUrl}
-                          alt={`${review.customerName}'s photo with their ${review.productName} review`}
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      )}
                     </div>
                   </article>
                 );
