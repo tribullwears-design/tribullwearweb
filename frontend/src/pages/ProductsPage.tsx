@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { animateAddToWishlist } from "../lib/wishlistAnimation";
 import { toggleWishlistItem } from "../lib/wishlist";
-import type { Product } from "../../../shared/products";
+import type { StorefrontProduct } from "../lib/products";
 import ProductPrice from "../components/ProductPrice";
 import ProductCardImage from "../components/ProductCardImage";
 import MovingNavbar from "../components/MovingNavbar";
@@ -18,8 +18,8 @@ import { useProductTypeCategories } from "../lib/productTypeCategories";
 
 export type { Product } from "../../../shared/products";
 
-type ProductCategory = Product["category"];
-type SortOption = "featured" | "newest" | "low" | "high" | "selling";
+type ProductCategory = StorefrontProduct["category"];
+type SortOption = "featured" | "newest" | "selling";
 
 const formatPrice = (price: number) => `₹${price.toLocaleString("en-IN")}`;
 
@@ -36,7 +36,7 @@ export default function ProductsPage() {
   const logo = useSiteLogo();
   const [, setLocation] = useLocation();
   const categories = useProductTypeCategories().filter((category) => category.isVisible);
-  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<StorefrontProduct[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory>("round-neck");
   const [sort, setSort] = useState<SortOption>("featured");
   const [wishlist, setWishlist] = useState<string[]>(() => readStorage("tribull-wishlist", []));
@@ -90,8 +90,6 @@ export default function ProductsPage() {
       : [];
     return [...filtered].sort((a, b) => {
       if (sort === "newest") return b.created - a.created;
-      if (sort === "low") return a.price - b.price;
-      if (sort === "high") return b.price - a.price;
       if (sort === "selling") return b.sold - a.sold;
       return catalogProducts.indexOf(a) - catalogProducts.indexOf(b);
     });
@@ -178,8 +176,6 @@ export default function ProductsPage() {
             <select value={sort} onChange={(event) => setSort(event.target.value as SortOption)} aria-label="Sort products">
               <option value="featured">Featured</option>
               <option value="newest">Newest</option>
-              <option value="low">Price: Low to High</option>
-              <option value="high">Price: High to Low</option>
               <option value="selling">Best Selling</option>
             </select>
           </label>
@@ -204,7 +200,7 @@ export default function ProductsPage() {
                 }}
               >
                 <div className="catalog-product-card__image">
-                  <ProductCardImage productId={product.id} src={product.image} alt={product.name} decoding="async" />
+                  <ProductCardImage productId={product.id} src={product.image} images={product.images} alt={product.name} decoding="async" />
                   <button
                     type="button"
                     className={`catalog-product-card__wishlist ${isWishlisted ? "is-active" : ""}`}

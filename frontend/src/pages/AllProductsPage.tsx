@@ -115,6 +115,7 @@ export default function AllProductsPage() {
           ? {}
           : { originalPrice: product.originalPrice }),
         image: product.image,
+        images: product.images,
       }));
   }, [catalogProducts, collection, hierarchy, productTypes, selectedType]);
   useEffect(() => {
@@ -232,6 +233,7 @@ export default function AllProductsPage() {
                     <ProductCardImage
                       productId={product.id}
                       src={product.image}
+                      images={product.images}
                       alt={product.name}
                       loading="lazy"
                       fetchPriority="low"

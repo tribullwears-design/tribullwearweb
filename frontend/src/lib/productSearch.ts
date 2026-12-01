@@ -23,7 +23,7 @@ export function getProductSearchCategory(product: Product): string {
   return product.category;
 }
 
-export function getSearchableProducts(catalogProducts: Product[]) {
+export function getSearchableProducts<T extends Product>(catalogProducts: T[]) {
   return catalogProducts;
 }
 

@@ -22,6 +22,7 @@ interface ProductData extends OriginalPriceFields {
   name: string;
   price: string;
   image: string;
+  images?: string[];
   category: string;
   description?: string;
   sizes?: string[];
@@ -40,6 +41,7 @@ function getRecommendationProducts(products: ReturnType<typeof getCachedProducts
       price: `₹${product.price.toLocaleString("en-IN")}`,
       originalPrice: product.originalPrice,
       image: product.image,
+      images: product.images,
       category: product.category,
       stock: product.stock,
     }));
@@ -931,7 +933,7 @@ export default function ProductDetailPage() {
               >
                 <Link href={productHref(recommendation)}>
                   <div className="product-detail-recommendation-card__image">
-                    <ProductCardImage productId={recommendation.id} src={recommendation.image} alt={recommendation.name} decoding="async" />
+                    <ProductCardImage productId={recommendation.id} src={recommendation.image} images={recommendation.images} alt={recommendation.name} decoding="async" />
                   </div>
                 </Link>
                 <div className="product-detail-recommendation-card__details">

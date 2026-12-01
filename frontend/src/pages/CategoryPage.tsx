@@ -20,6 +20,7 @@ export type CategoryProduct = {
   name: string;
   price: string;
   image: string;
+  images?: string[];
   originalPrice?: number | null;
   productType?: string;
 };
@@ -48,6 +49,7 @@ function getCachedCategoryProducts(categorySlug: string, entrySlugs: readonly st
       name: product.name,
       price: `₹${product.price.toLocaleString("en-IN")}`,
       image: product.image,
+      images: product.images,
       originalPrice: product.originalPrice,
       productType: product.category,
     }));
@@ -169,7 +171,7 @@ function ProductCard({ item, isWishlisted, onWishlist, onAddToCart, isAdded }: {
         className="category-page__card category-cinema-product cursor-pointer hover:shadow-lg transition-shadow"
       >
         <div className="category-catalog-card__image-wrap">
-          <ProductCardImage productId={item.id} src={item.image} alt={item.name} className="category-page__image" loading="lazy" fetchPriority="low" decoding="async" />
+          <ProductCardImage productId={item.id} src={item.image} images={item.images} alt={item.name} className="category-page__image" loading="lazy" fetchPriority="low" decoding="async" />
           <button
             type="button"
             className={`category-catalog-card__wishlist ${isWishlisted ? "is-active" : ""}`}
@@ -200,7 +202,7 @@ function ProductCard({ item, isWishlisted, onWishlist, onAddToCart, isAdded }: {
 }
 
 type CatalogTab = string;
-type CatalogSort = "featured" | "newest" | "low" | "high" | "selling";
+type CatalogSort = "featured" | "newest" | "selling";
 
 function GlobalNavigation() {
   const logo = useSiteLogo();
@@ -310,9 +312,6 @@ function CategoryProductsView({ categorySlug, entrySlug }: { categorySlug: strin
     const items = catalogTabs.some((tab) => tab.id === selectedTab)
       ? storedCatalog.filter((product) => product.productType === selectedTab)
       : [];
-    const price = (value: string) => Number(value.replace(/[^0-9]/g, ""));
-    if (sort === "low") items.sort((a, b) => price(a.price) - price(b.price));
-    if (sort === "high") items.sort((a, b) => price(b.price) - price(a.price));
     if (sort === "newest") items.reverse();
     if (sort === "selling") items.sort((a, b) => b.name.length - a.name.length);
     return items;
@@ -371,8 +370,6 @@ function CategoryProductsView({ categorySlug, entrySlug }: { categorySlug: strin
             <select value={sort} onChange={(event) => setSort(event.target.value as CatalogSort)} aria-label="Sort products">
               <option value="featured">Featured</option>
               <option value="newest">Newest</option>
-              <option value="low">Price: Low to High</option>
-              <option value="high">Price: High to Low</option>
               <option value="selling">Best Selling</option>
             </select>
           </label>
@@ -440,7 +437,7 @@ function DynamicBestSelling({ categorySlug, entrySlugs }: { categorySlug: string
     <div className="category-best-selling-grid">
       {products.map((item) => (
         <Link key={item.id} href={productHref(item)} className="product-card">
-          <div className="product-card__image"><ProductCardImage productId={item.id} src={item.image} alt={item.name} loading="lazy" fetchPriority="low" decoding="async" /></div>
+          <div className="product-card__image"><ProductCardImage productId={item.id} src={item.image} images={item.images} alt={item.name} loading="lazy" fetchPriority="low" decoding="async" /></div>
         </Link>
       ))}
     </div>

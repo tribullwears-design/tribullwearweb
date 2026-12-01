@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import { getFirstProductSideImage } from "../lib/homeProducts";
+import { getAlternateProductImage, getFirstProductSideImage } from "../lib/homeProducts";
 import { fetchProductSideImages } from "../lib/productSideImages";
 
 type ProductCardImageProps = {
   productId?: string;
   src: string;
+  images?: string[];
   alt: string;
   className?: string;
   loading?: "eager" | "lazy";
@@ -42,6 +43,7 @@ function fetchFirstUploadedSideImage(productId: string): Promise<string | undefi
 export default function ProductCardImage({
   productId,
   src,
+  images,
   alt,
   className = "",
   loading,
@@ -52,6 +54,8 @@ export default function ProductCardImage({
   const [uploadedImage, setUploadedImage] = useState<string>();
   const primaryImageRef = useRef<HTMLImageElement>(null);
   const requestStarted = useRef(false);
+  const alternateImage = getAlternateProductImage({ image: src, images });
+  const hoverImage = uploadedImage ?? alternateImage;
 
   const preloadUploadedImage = useCallback(() => {
     if (!productId || requestStarted.current) return;
@@ -104,9 +108,9 @@ export default function ProductCardImage({
         draggable={draggable}
         onPointerEnter={loadUploadedImage}
       />
-      {uploadedImage && (
+      {hoverImage && (
         <img
-          src={uploadedImage}
+          src={hoverImage}
           alt=""
           aria-hidden="true"
           className="product-image-hover"

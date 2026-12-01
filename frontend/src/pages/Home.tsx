@@ -31,8 +31,8 @@ const corporateProductImages = [
 ] as const;
 
 const customizeProductImages = [
-  { src: "/products/customize.png", alt: "White oversized t-shirt with Your Design" },
-  { src: "/products/customize2.png", alt: "Black oversized t-shirt with Your Design" },
+  { src: "/products/customize.png", alt: "White oversized t-shirt with Your Design", mobileScale: "wide" },
+  { src: "/products/customize2.png", alt: "Black oversized t-shirt with Your Design", mobileScale: "square" },
   { src: "/products/customize1.png", alt: "White hoodie with Your Design" },
   { src: "/products/customize3.png", alt: "Black hoodie with Your Design" },
 ] as const;
@@ -62,12 +62,12 @@ function Reveal({ children, className = "", id }: {
   return <div id={id} className={className}>{children}</div>;
 }
 
-function ProductCard({ productId, item, showMeta = true, href, originalPrice, loading = "lazy" }: { productId: string; item: string[]; showMeta?: boolean; href: string; originalPrice?: number; loading?: "eager" | "lazy" }) {
+function ProductCard({ productId, item, images, showMeta = true, href, originalPrice, loading = "lazy" }: { productId: string; item: string[]; images?: string[]; showMeta?: boolean; href: string; originalPrice?: number; loading?: "eager" | "lazy" }) {
   return (
     <Link href={href} className="product-card-link" aria-label={`Browse products, including ${item[1]}`} draggable={false}>
       <article className="product-card">
         <div className="product-card__image">
-          <ProductCardImage productId={productId} src={item[0]} alt={item[1]} loading={loading} fetchPriority={loading === "eager" ? "high" : "auto"} decoding="async" draggable={false} />
+          <ProductCardImage productId={productId} src={item[0]} images={images} alt={item[1]} loading={loading} fetchPriority={loading === "eager" ? "high" : "auto"} decoding="async" draggable={false} />
         </div>
         {showMeta && <div className="product-card__meta"><h3>{item[1]}</h3><ProductPrice sellingPrice={item[2]} originalPrice={originalPrice} productName={item[1]} /></div>}
       </article>
@@ -75,7 +75,7 @@ function ProductCard({ productId, item, showMeta = true, href, originalPrice, lo
   );
 }
 
-function AutoProductSlideshow({ images }: { images: readonly { src: string; alt: string }[] }) {
+function AutoProductSlideshow({ images }: { images: readonly { src: string; alt: string; mobileScale?: "wide" | "square" }[] }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [loadedImages, setLoadedImages] = useState<string[]>([]);
 
@@ -93,7 +93,7 @@ function AutoProductSlideshow({ images }: { images: readonly { src: string; alt:
       src={image.src}
       alt={image.alt}
       aria-hidden={index !== activeIndex}
-      className={`cooperate-option__slideshow-image ${index === activeIndex ? "is-active" : ""}`}
+      className={`cooperate-option__slideshow-image${image.mobileScale ? ` cooperate-option__slideshow-image--${image.mobileScale}` : ""} ${index === activeIndex ? "is-active" : ""}`}
       loading="lazy"
       decoding="async"
       onLoad={() => setLoadedImages((loaded) => loaded.includes(image.src) ? loaded : [...loaded, image.src])}
@@ -360,12 +360,14 @@ export default function Home() {
   const arrivalCards = arrivals.map((product) => ({
     productId: product.id,
     item: [product.image, product.name, `₹${product.price.toLocaleString("en-IN")}`],
+    images: product.images,
     href: productHref(product),
     originalPrice: product.originalPrice,
   }));
   const bestSellingCards = getBestSellingProducts(eligibleProducts, hierarchy).map((product) => ({
       productId: product.id,
       item: [product.image, product.name, `₹${product.price.toLocaleString("en-IN")}`],
+      images: product.images,
       href: productHref(product),
       originalPrice: product.originalPrice,
     }));
@@ -482,10 +484,11 @@ export default function Home() {
               </div>
             </Reveal>
             <div className="product-grid product-grid--featured">
-              {arrivalCards.map(({ productId, item, href, originalPrice }, idx) => (
+              {arrivalCards.map(({ productId, item, images, href, originalPrice }, idx) => (
                 <ProductCard
                   productId={productId}
                   item={item}
+                  images={images}
                   key={`${item[1]}-${idx}`}
                   href={href}
                   originalPrice={originalPrice}
@@ -505,10 +508,11 @@ export default function Home() {
               </div>
             </Reveal>
             <div className="product-grid product-grid--image-only product-grid--featured">
-              {bestSellingCards.map(({ productId, item, href, originalPrice }, idx) => (
+              {bestSellingCards.map(({ productId, item, images, href, originalPrice }, idx) => (
                 <ProductCard
                   productId={productId}
                   item={item}
+                  images={images}
                   key={`${item[1]}-${idx}`}
                   href={href}
                   originalPrice={originalPrice}

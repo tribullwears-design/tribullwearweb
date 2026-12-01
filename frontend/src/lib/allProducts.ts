@@ -6,4 +6,5 @@ export type AllProduct = OriginalPriceFields & {
   category?: string;
   price: string;
   image: string;
+  images?: string[];
 };

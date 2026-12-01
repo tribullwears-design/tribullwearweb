@@ -3,14 +3,13 @@ import { Link } from "wouter";
 import StorefrontHeader from "../components/StorefrontHeader";
 import ProductPrice from "../components/ProductPrice";
 import ProductCardImage from "../components/ProductCardImage";
-import type { Product } from "../../../shared/products";
-import { fetchProducts, productHref, refreshProducts } from "../lib/products";
+import { fetchProducts, productHref, refreshProducts, type StorefrontProduct } from "../lib/products";
 import { resolveOriginalPrice } from "../lib/productPrice";
 import { getProductSearchCategory, getSearchableProducts, matchesProductSearch } from "../lib/productSearch";
 
-type SortOrder = "relevance" | "price-low" | "price-high" | "newest";
+type SortOrder = "relevance" | "newest";
 
-function SearchResultCard({ product }: { product: Product }) {
+function SearchResultCard({ product }: { product: StorefrontProduct }) {
   const category = getProductSearchCategory(product);
 
   return (
@@ -20,7 +19,7 @@ function SearchResultCard({ product }: { product: Product }) {
     >
       <article className="search-page__card parallax-tilt">
         <div className="search-page__image">
-          <ProductCardImage productId={product.id} src={product.image} alt={product.name} decoding="async" />
+          <ProductCardImage productId={product.id} src={product.image} images={product.images} alt={product.name} decoding="async" />
         </div>
         <div className="search-page__card-info">
           <span>{category.replace(/-/g, " ")}</span>
@@ -38,7 +37,7 @@ function SearchResultCard({ product }: { product: Product }) {
 
 export default function SearchResultsPage() {
   const query = new URLSearchParams(window.location.search).get("q")?.trim() || "";
-  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<StorefrontProduct[]>([]);
   const [sortOrder, setSortOrder] = useState<SortOrder>("relevance");
 
   useEffect(() => {
@@ -72,8 +71,6 @@ export default function SearchResultsPage() {
       : supportedProducts;
 
     return [...matches].sort((first, second) => {
-      if (sortOrder === "price-low") return first.price - second.price;
-      if (sortOrder === "price-high") return second.price - first.price;
       if (sortOrder === "newest") return second.created - first.created;
       return second.sold - first.sold;
     });
@@ -99,8 +96,6 @@ export default function SearchResultsPage() {
             Sort by
             <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as SortOrder)}>
               <option value="relevance">Relevance</option>
-              <option value="price-low">Price: low to high</option>
-              <option value="price-high">Price: high to low</option>
               <option value="newest">Newest</option>
             </select>
           </label>
