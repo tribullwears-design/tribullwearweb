@@ -421,6 +421,11 @@ export default function CheckoutPage() {
     idempotencyKey.current = null;
   };
 
+  const removeCartItem = (id: string, itemName: string) => {
+    if (!window.confirm(`Remove "${itemName}" from your cart?`)) return;
+    updateCartQuantity(id, 0);
+  };
+
   const handleFieldChange = (field: keyof CheckoutForm, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: "" }));
@@ -905,7 +910,7 @@ export default function CheckoutPage() {
                   <div className="checkout-review__quantity-row" key={`quantity-${item.id}`}>
                     <span>{item.name} · Quantity</span>
                     <span className="checkout-item-controls">
-                      <button type="button" onClick={() => updateCartQuantity(item.id, item.quantity - 1)} aria-label={`Decrease ${item.name} quantity`}><Minus size={13} /></button>
+                      <button type="button" onClick={() => updateCartQuantity(item.id, Math.max(1, item.quantity - 1))} disabled={item.quantity <= 1} aria-label={`Decrease ${item.name} quantity`}><Minus size={13} /></button>
                       <span>{item.quantity}</span>
                       <button type="button" onClick={() => updateCartQuantity(item.id, item.quantity + 1)} aria-label={`Increase ${item.name} quantity`}><Plus size={13} /></button>
                     </span>
@@ -1053,10 +1058,10 @@ export default function CheckoutPage() {
                   {item.variant && <span>{item.variant}</span>}
                   {item.available ? <ProductPrice sellingPrice={item.price} originalPrice={item.originalPrice} productName={item.name} /> : <span>Product unavailable</span>}
                   <div className="checkout-item-controls">
-                    <button type="button" onClick={() => updateCartQuantity(item.id, item.quantity - 1)} aria-label={`Decrease ${item.name} quantity`}><Minus size={13} /></button>
+                    <button type="button" onClick={() => updateCartQuantity(item.id, Math.max(1, item.quantity - 1))} disabled={item.quantity <= 1} aria-label={`Decrease ${item.name} quantity`}><Minus size={13} /></button>
                     <span>{item.quantity}</span>
                     <button type="button" onClick={() => updateCartQuantity(item.id, item.quantity + 1)} aria-label={`Increase ${item.name} quantity`}><Plus size={13} /></button>
-                    <button type="button" className="checkout-item-remove" onClick={() => updateCartQuantity(item.id, 0)} aria-label={`Remove ${item.name}`}><Trash2 size={14} /></button>
+                    <button type="button" className="checkout-item-remove" onClick={() => removeCartItem(item.id, item.name)} aria-label={`Remove ${item.name}`}><Trash2 size={14} /></button>
                   </div>
                   <strong className="checkout-summary__line-total">{formatPrice(item.lineTotal)}</strong>
                 </div>

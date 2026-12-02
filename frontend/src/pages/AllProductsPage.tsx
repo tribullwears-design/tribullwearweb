@@ -10,6 +10,7 @@ import type { AllProduct } from "../lib/allProducts";
 import { resolveOriginalPrice } from "../lib/productPrice";
 import {
   fetchProducts,
+  getCachedProducts,
   productHref,
   refreshProducts,
 } from "../lib/products";
@@ -45,7 +46,6 @@ export default function AllProductsPage() {
   const [cart, setCart] = useState<Record<string, number>>(() =>
     readStorage("tribull-cart", {})
   );
-  const [addedProduct, setAddedProduct] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState(initialType || "oversized");
   const productTypes = useProductTypeCategories().filter((category) => category.isVisible);
   const selectedTypeLabel = productTypes.find((category) => category.id === selectedType)?.label
@@ -59,7 +59,7 @@ export default function AllProductsPage() {
         ? `List of ${selectedTypeLabel}`
         : "All Products";
   const [catalogProducts, setCatalogProducts] =
-    useState<StorefrontProduct[]>([]);
+    useState<StorefrontProduct[]>(() => getCachedProducts());
   const fetchedHierarchy = useCategoryHierarchy(defaultCategoryHierarchy);
   const hierarchy = getStorefrontCategoryHierarchy(fetchedHierarchy);
 
@@ -140,13 +140,12 @@ export default function AllProductsPage() {
   };
 
   const addToCart = (productId: string) => {
-    if (addedProduct === productId) {
+    const product = displayProducts.find(item => item.id === productId);
+    if (!product) return;
+    if ((cart[productId] || 0) > 0) {
       window.dispatchEvent(new Event("tribull-open-cart"));
       return;
     }
-
-    const product = displayProducts.find(item => item.id === productId);
-    if (!product) return;
 
     try {
       const cartItems = readStorage<Record<string, unknown>>(
@@ -169,11 +168,10 @@ export default function AllProductsPage() {
       console.error("Could not save product details to the cart.", error);
     }
 
-    const nextCart = { ...cart, [productId]: (cart[productId] || 0) + 1 };
+    const nextCart = { ...cart, [productId]: 1 };
     window.localStorage.setItem("tribull-cart", JSON.stringify(nextCart));
     setCart(nextCart);
     window.dispatchEvent(new Event("tribull-cart-updated"));
-    setAddedProduct(productId);
   };
 
   return (
@@ -261,16 +259,16 @@ export default function AllProductsPage() {
                     />
                   </button>
                   <button
-                    className={`all-products-card__cart ${addedProduct === product.id ? "is-added" : ""}`}
+                    className={`all-products-card__cart ${(cart[product.id] || 0) > 0 ? "is-added" : ""}`}
                     type="button"
                     aria-label={
-                      addedProduct === product.id
+                      (cart[product.id] || 0) > 0
                         ? `Go to cart with ${product.name}`
                         : `Add ${product.name} to cart`
                     }
                     onClick={() => addToCart(product.id)}
                   >
-                    {addedProduct === product.id ? (
+                    {(cart[product.id] || 0) > 0 ? (
                       <Check size={17} />
                     ) : (
                       <ShoppingCart size={17} />

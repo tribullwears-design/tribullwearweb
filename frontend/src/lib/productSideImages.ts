@@ -4,6 +4,9 @@ import { MAX_PRODUCT_COLOR_IMAGES } from "../../../shared/products";
 export const MAX_PRODUCT_SIDE_IMAGES = 6;
 export { MAX_PRODUCT_COLOR_IMAGES };
 
+const productColorImageListCache = new Map<string, { expiresAt: number; promise: Promise<Array<string | null>> }>();
+const PRODUCT_COLOR_IMAGE_LIST_CACHE_MS = 60_000;
+
 async function fetchImageList(endpoint: string, expectedCount: number, errorMessage: string): Promise<Array<string | null>> {
   const response = await apiFetch(endpoint, { cache: "no-store" });
   if (!response.ok) {
@@ -32,7 +35,18 @@ function colorImagesEndpoint(productId: string, color: string, admin: boolean) {
 }
 
 export function fetchProductColorImages(productId: string, color: string): Promise<Array<string | null>> {
-  return fetchImageList(colorImagesEndpoint(productId, color, false), MAX_PRODUCT_COLOR_IMAGES, "Product color images could not be loaded.");
+  const normalizedColor = color.trim().toLowerCase();
+  const cacheKey = JSON.stringify([productId, normalizedColor]);
+  const cached = productColorImageListCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.promise;
+
+  const promise = fetchImageList(colorImagesEndpoint(productId, normalizedColor, false), MAX_PRODUCT_COLOR_IMAGES, "Product color images could not be loaded.");
+  const cacheEntry = { expiresAt: Date.now() + PRODUCT_COLOR_IMAGE_LIST_CACHE_MS, promise };
+  productColorImageListCache.set(cacheKey, cacheEntry);
+  void promise.catch(() => {
+    if (productColorImageListCache.get(cacheKey) === cacheEntry) productColorImageListCache.delete(cacheKey);
+  });
+  return promise;
 }
 
 export function fetchAdminProductColorImages(productId: string, color: string): Promise<Array<string | null>> {
@@ -60,7 +74,11 @@ export function saveProductSideImage(productId: string, index: number, image: st
 
 export function saveProductColorImage(productId: string, color: string, index: number, image: string): Promise<string> {
   const endpoint = `${colorImagesEndpoint(productId, color, true)}/${index}`;
-  return saveProductImage(endpoint, image, "Product color image could not be saved.");
+  return saveProductImage(endpoint, image, "Product color image could not be saved.")
+    .then((imageUrl) => {
+      productColorImageListCache.delete(JSON.stringify([productId, color.trim().toLowerCase()]));
+      return imageUrl;
+    });
 }
 
 async function deleteProductImage(endpoint: string, errorMessage: string): Promise<void> {
@@ -76,5 +94,8 @@ export function deleteProductSideImage(productId: string, index: number): Promis
 }
 
 export function deleteProductColorImage(productId: string, color: string, index: number): Promise<void> {
-  return deleteProductImage(`${colorImagesEndpoint(productId, color, true)}/${index}`, "Product color image could not be deleted.");
+  return deleteProductImage(`${colorImagesEndpoint(productId, color, true)}/${index}`, "Product color image could not be deleted.")
+    .then(() => {
+      productColorImageListCache.delete(JSON.stringify([productId, color.trim().toLowerCase()]));
+    });
 }

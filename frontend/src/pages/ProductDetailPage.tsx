@@ -47,25 +47,30 @@ function getRecommendationProducts(products: ReturnType<typeof getCachedProducts
     }));
 }
 
+function getProductDataFromStorefront(product: StorefrontProduct, detailsLoaded = false): ProductData {
+  return {
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    price: `₹${product.price.toLocaleString("en-IN")}`,
+    originalPrice: resolveOriginalPrice(product),
+    image: product.image,
+    images: product.images,
+    category: product.category,
+    sizes: product.sizes || [],
+    colors: product.colors || [],
+    colorImageIndexes: product.colorImageIndexes,
+    stock: product.stock,
+    basePrice: product.basePrice,
+    detailsLoaded,
+  };
+}
+
 function getCachedProduct(productId: string | undefined): ProductData | null {
   if (!productId) return null;
   const cached = getCachedProducts().find((product) => product.id === productId);
   if (!cached) return null;
-  return {
-    id: cached.id,
-    name: cached.name,
-    description: cached.description,
-    price: `₹${cached.price.toLocaleString("en-IN")}`,
-    originalPrice: resolveOriginalPrice(cached),
-    image: cached.image,
-    category: cached.category,
-    sizes: cached.sizes || [],
-    colors: cached.colors || [],
-    colorImageIndexes: cached.colorImageIndexes,
-    stock: cached.stock,
-    basePrice: cached.basePrice,
-    detailsLoaded: false,
-  };
+  return getProductDataFromStorefront(cached);
 }
 
 const tShirtColors = [
@@ -88,6 +93,14 @@ function getProductColorBaseName(name: string) {
   return name.replace(/\s+(?:Black|White)$/i, "").trim().toLowerCase();
 }
 
+function preloadColorImage(imageUrl: string | null | undefined, preloadedImages: Set<string>) {
+  if (!imageUrl || preloadedImages.has(imageUrl)) return;
+  preloadedImages.add(imageUrl);
+  const image = new Image();
+  image.fetchPriority = "low";
+  image.src = imageUrl;
+}
+
 export default function ProductDetailPage() {
   const logo = useSiteLogo();
   const setRouteLoading = useRouteLoading();
@@ -95,7 +108,8 @@ export default function ProductDetailPage() {
   const routeProductId = productIdFromRouteParam(id);
   const [, setLocation] = useLocation();
   const [storedProduct, setStoredProduct] = useState<ProductData | null>(() => getCachedProduct(routeProductId));
-  const pendingColorVariantImage = useRef<{ productId: string; imageIndex: number } | null>(null);
+  const pendingColorVariantImage = useRef<{ productId: string; imageIndex: number; image: string } | null>(null);
+  const preloadedColorImages = useRef(new Set<string>());
   const initializedProductId = useRef<string | null>(null);
   const [catalogProducts, setCatalogProducts] = useState<StorefrontProduct[]>(() => getCachedProducts());
   const [recommendationProducts, setRecommendationProducts] = useState<ProductData[]>([]);
@@ -295,6 +309,11 @@ export default function ProductDetailPage() {
       setIsSideImagesLoading(false);
       return () => { active = false; };
     }
+    const pendingVariantImage = pendingColorVariantImage.current;
+    const provisionalImage = pendingVariantImage?.productId === routeProductId
+      ? pendingVariantImage.image
+      : null;
+    setSideImages(provisionalImage ? [provisionalImage] : []);
     void fetchProductSideImages(routeProductId)
       .then((images) => {
         if (active) {
@@ -339,6 +358,8 @@ export default function ProductDetailPage() {
       name,
       value: tShirtColors.find((color) => color.name.toLowerCase() === name.toLowerCase())?.value || name.toLowerCase(),
     }));
+  const productColorOptionsKey = JSON.stringify(productColorOptions.map(({ name }) => name));
+  const colorVariantImagesKey = JSON.stringify(colorVariantProducts.map(({ id, image }) => ({ id, image })));
   const isTShirtColorVariant = productColorOptions.length > 0;
   const hasProductColors = isTShirtColorVariant;
   const availableSizes = product?.sizes || [];
@@ -358,6 +379,8 @@ export default function ProductDetailPage() {
     void fetchProductColorImages(routeProductId, activeColor)
       .then((images) => {
         if (!active) return;
+        const primaryImage = images.slice(0, MAX_PRODUCT_GALLERY_IMAGES).find((image): image is string => Boolean(image));
+        preloadColorImage(primaryImage, preloadedColorImages.current);
         if (images.some(Boolean)) {
           setColorImages(images);
           setImageFailed(false);
@@ -372,6 +395,31 @@ export default function ProductDetailPage() {
       });
     return () => { active = false; };
   }, [routeProductId, activeColor, activeColorImagesKey]);
+  useEffect(() => {
+    if (!product?.id || productColorOptions.length < 2) return;
+    let active = true;
+    const colorVariantImages = JSON.parse(colorVariantImagesKey) as Array<{ id: string; image: string }>;
+    if (colorVariantImages.length) {
+      for (const variant of colorVariantImages) {
+        preloadColorImage(variant.image, preloadedColorImages.current);
+      }
+      return () => { active = false; };
+    }
+    const colorNames = JSON.parse(productColorOptionsKey) as string[];
+    for (const colorName of colorNames) {
+      if (colorName.trim().toLowerCase() === activeColor.trim().toLowerCase()) continue;
+      void fetchProductColorImages(product.id, colorName)
+        .then((images) => {
+          if (!active) return;
+          const primaryImage = images.slice(0, MAX_PRODUCT_GALLERY_IMAGES).find((image): image is string => Boolean(image));
+          preloadColorImage(primaryImage, preloadedColorImages.current);
+        })
+        .catch((error: unknown) => {
+          if (active) console.error(`Product ${colorName} image preload failed.`, error);
+        });
+    }
+    return () => { active = false; };
+  }, [activeColor, colorVariantImagesKey, product?.id, productColorOptions.length, productColorOptionsKey]);
   const colorGalleryImages = colorImages?.slice(0, MAX_PRODUCT_GALLERY_IMAGES);
   const productImageViews = (colorGalleryImages?.some(Boolean) ? colorGalleryImages : sideImages)
     .slice(0, MAX_PRODUCT_GALLERY_IMAGES);
@@ -545,6 +593,10 @@ export default function ProductDetailPage() {
       toast.error("This product could not be added to cart.");
       return;
     }
+    if ((cart[productId] || 0) > 0) {
+      window.dispatchEvent(new Event("tribull-open-cart"));
+      return;
+    }
 
     const metadata = {
       productId,
@@ -565,7 +617,7 @@ export default function ProductDetailPage() {
 
     try {
       const cartItems = JSON.parse(window.localStorage.getItem("tribull-cart-items") || "{}") as Record<string, unknown>;
-      const nextCart = { ...cart, [productId]: (cart[productId] || 0) + quantity };
+      const nextCart = { ...cart, [productId]: quantity };
       window.localStorage.setItem("tribull-cart-items", JSON.stringify({ ...cartItems, [productId]: metadata }));
       window.localStorage.setItem("tribull-cart", JSON.stringify(nextCart));
       setCart(nextCart);
@@ -576,6 +628,8 @@ export default function ProductDetailPage() {
       toast.error("Product was not added to cart. Please try again.");
     }
   };
+
+  const isCurrentProductInCart = Boolean(cart[product.id || routeProductId || ""]);
 
   const quantityControl = (
     <div className="product-detail-qty" aria-label="Quantity selector">
@@ -597,9 +651,13 @@ export default function ProductDetailPage() {
   const addRecommendationToCart = (recommendation: ProductData) => {
     const productId = recommendation.id;
     if (!productId || recommendation.stock === 0) return;
+    if ((cart[productId] || 0) > 0) {
+      window.dispatchEvent(new Event("tribull-open-cart"));
+      return;
+    }
 
     const price = Number(recommendation.price.replace(/[^0-9]/g, ""));
-    const nextCart = { ...cart, [productId]: (cart[productId] || 0) + 1 };
+    const nextCart = { ...cart, [productId]: 1 };
     const cartItems = JSON.parse(window.localStorage.getItem("tribull-cart-items") || "{}") as Record<string, unknown>;
     window.localStorage.setItem("tribull-cart-items", JSON.stringify({
       ...cartItems,
@@ -640,8 +698,19 @@ export default function ProductDetailPage() {
               if (variantProduct) {
                 pendingColorVariantImage.current = {
                   productId: variantProduct.id,
-                  imageIndex: selectedImageIndex,
+                  imageIndex: 0,
+                  image: variantProduct.image,
                 };
+                setStoredProduct(getProductDataFromStorefront(variantProduct));
+                setSideImages([variantProduct.image]);
+                setIsSideImagesLoading(true);
+                setIsProductLoading(false);
+                setRouteLoading(false);
+                setProductLoadError(false);
+                setSelectedImageIndex(0);
+                setSelectedColor(option.name);
+                setImageFailed(false);
+                setIsGalleryZoomActive(false);
                 setLocation(productHref(variantProduct));
                 return;
               }
@@ -862,13 +931,13 @@ export default function ProductDetailPage() {
               </button>
               <button
                 type="button"
-                className="product-detail-cta-cart-icon"
+                className={`product-detail-cta-cart-icon ${isCurrentProductInCart ? "is-added" : ""}`}
                 onClick={addCurrentProductToCart}
                 disabled={isOutOfStock || !product.detailsLoaded || isColorImagesLoading}
-                aria-label="Add to cart"
-                title="Add to cart"
+                aria-label={isCurrentProductInCart ? "Added to cart" : "Add to cart"}
+                title={isCurrentProductInCart ? "Added to cart" : "Add to cart"}
               >
-                <ShoppingCart size={20} />
+                {isCurrentProductInCart ? <Check size={20} /> : <ShoppingCart size={20} />}
               </button>
             </div>
 

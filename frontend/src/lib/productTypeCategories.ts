@@ -69,7 +69,7 @@ export function saveProductTypeCategories(categories: ProductTypeCategory[]) {
 }
 
 export function useProductTypeCategories() {
-  const [categories, setCategories] = useState<ProductTypeCategory[]>(cachedProductTypeCategories || []);
+  const [categories, setCategories] = useState<ProductTypeCategory[]>(cachedProductTypeCategories || defaultProductTypeCategories);
 
   useEffect(() => {
     let active = true;

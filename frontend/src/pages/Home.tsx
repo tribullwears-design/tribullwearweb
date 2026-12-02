@@ -9,7 +9,7 @@ import ProductPrice from "../components/ProductPrice";
 import ProductCardImage from "../components/ProductCardImage";
 import { defaultCategoryHierarchy, getStorefrontCategoryHierarchy, getStorefrontHomeCategories, useCategoryHierarchy, type CategoryHierarchy } from "../lib/categoryHierarchy";
 import { getShowcaseProductImage } from "../lib/storefrontProductImage";
-import { fetchProducts, getEligibleStorefrontProducts, productHref, refreshProducts } from "../lib/products";
+import { fetchProducts, getCachedProducts, getEligibleStorefrontProducts, productHref, refreshProducts } from "../lib/products";
 import { getBestSellingProducts, getNewArrivals } from "../lib/homeProducts";
 import type { StorefrontProduct } from "../lib/products";
 import { loadCategoryBanner } from "../lib/categoryBanners";
@@ -110,7 +110,7 @@ export default function Home() {
   const fetchedHierarchy = useCategoryHierarchy(categoryHierarchyFallback);
   const hierarchy = getStorefrontCategoryHierarchy(fetchedHierarchy);
   const mainCategories = getStorefrontHomeCategories(hierarchy);
-  const [catalogProducts, setCatalogProducts] = useState<StorefrontProduct[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<StorefrontProduct[]>(() => getCachedProducts());
   const [homeVideos, setHomeVideos] = useState<HomeVideo[]>([]);
   const [videosError, setVideosError] = useState("");
   const [submittedReviews, setSubmittedReviews] = useState<PublicReview[]>([]);

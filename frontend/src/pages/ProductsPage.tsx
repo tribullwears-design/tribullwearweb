@@ -12,7 +12,7 @@ import type { StorefrontProduct } from "../lib/products";
 import ProductPrice from "../components/ProductPrice";
 import ProductCardImage from "../components/ProductCardImage";
 import MovingNavbar from "../components/MovingNavbar";
-import { fetchProducts, productHref, refreshProducts } from "../lib/products";
+import { fetchProducts, getCachedProducts, productHref, refreshProducts } from "../lib/products";
 import { useSiteLogo } from "../contexts/SiteLogoContext";
 import { useProductTypeCategories } from "../lib/productTypeCategories";
 
@@ -36,12 +36,11 @@ export default function ProductsPage() {
   const logo = useSiteLogo();
   const [, setLocation] = useLocation();
   const categories = useProductTypeCategories().filter((category) => category.isVisible);
-  const [catalogProducts, setCatalogProducts] = useState<StorefrontProduct[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<StorefrontProduct[]>(() => getCachedProducts());
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory>("round-neck");
   const [sort, setSort] = useState<SortOption>("featured");
   const [wishlist, setWishlist] = useState<string[]>(() => readStorage("tribull-wishlist", []));
   const [cart, setCart] = useState<Record<string, number>>(() => readStorage("tribull-cart", {}));
-  const [addedProduct, setAddedProduct] = useState<string | null>(null);
 
   useEffect(() => {
     if (!categories.some((category) => category.id === selectedCategory) && categories[0]) {
@@ -81,6 +80,16 @@ export default function ProductsPage() {
   }, []);
 
   useEffect(() => {
+    const syncCart = () => setCart(readStorage("tribull-cart", {}));
+    window.addEventListener("tribull-cart-updated", syncCart);
+    window.addEventListener("storage", syncCart);
+    return () => {
+      window.removeEventListener("tribull-cart-updated", syncCart);
+      window.removeEventListener("storage", syncCart);
+    };
+  }, []);
+
+  useEffect(() => {
     window.localStorage.setItem("tribull-cart", JSON.stringify(cart));
   }, [cart]);
 
@@ -110,13 +119,12 @@ export default function ProductsPage() {
   };
 
   const addToCart = (productId: string) => {
-    if (addedProduct === productId) {
+    const product = catalogProducts.find((item) => item.id === productId);
+    if ((cart[productId] || 0) > 0) {
       window.dispatchEvent(new Event("tribull-open-cart"));
       return;
     }
-
-    const product = catalogProducts.find((item) => item.id === productId);
-    const nextCart = { ...cart, [productId]: (cart[productId] || 0) + 1 };
+    const nextCart = { ...cart, [productId]: 1 };
     window.localStorage.setItem("tribull-cart", JSON.stringify(nextCart));
     setCart(nextCart);
     if (product) {
@@ -128,7 +136,6 @@ export default function ProductsPage() {
       }
     }
     window.dispatchEvent(new Event("tribull-cart-updated"));
-    setAddedProduct(productId);
   };
 
   return (
@@ -184,7 +191,7 @@ export default function ProductsPage() {
         <section className="products-page__grid" aria-label={`${selectedLabel} products`}>
           {visibleProducts.map((product) => {
             const isWishlisted = wishlist.includes(product.id);
-            const isAdded = addedProduct === product.id;
+            const isAdded = (cart[product.id] || 0) > 0;
             return (
               <article
                 className="catalog-product-card"

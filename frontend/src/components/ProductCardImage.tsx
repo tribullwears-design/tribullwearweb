@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useRef, useState, type PointerEvent } from "react";
 import { getAlternateProductImage, getFirstProductSideImage } from "../lib/homeProducts";
 import { fetchProductSideImages } from "../lib/productSideImages";
 
@@ -52,10 +52,10 @@ export default function ProductCardImage({
   draggable,
 }: ProductCardImageProps) {
   const [uploadedImage, setUploadedImage] = useState<string>();
-  const primaryImageRef = useRef<HTMLImageElement>(null);
+  const [isHoverImageRequested, setIsHoverImageRequested] = useState(false);
   const requestStarted = useRef(false);
   const alternateImage = getAlternateProductImage({ image: src, images });
-  const hoverImage = uploadedImage ?? alternateImage;
+  const hoverImage = uploadedImage ?? (isHoverImageRequested ? alternateImage : undefined);
 
   const preloadUploadedImage = useCallback(() => {
     if (!productId || requestStarted.current) return;
@@ -70,35 +70,16 @@ export default function ProductCardImage({
       });
   }, [alt, productId, src]);
 
-  useEffect(() => {
-    const primaryImage = primaryImageRef.current;
-    if (!productId || !primaryImage) return;
-
-    if (!("IntersectionObserver" in window)) {
-      preloadUploadedImage();
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        preloadUploadedImage();
-        observer.disconnect();
-      },
-      { rootMargin: "1400px 0px" },
-    );
-    observer.observe(primaryImage);
-    return () => observer.disconnect();
-  }, [preloadUploadedImage, productId]);
-
   const loadUploadedImage = (event: PointerEvent<HTMLImageElement>) => {
-    if (event.pointerType === "mouse") preloadUploadedImage();
+    if (event.pointerType === "mouse") {
+      setIsHoverImageRequested(true);
+      preloadUploadedImage();
+    }
   };
 
   return (
     <>
       <img
-        ref={primaryImageRef}
         src={src}
         alt={alt}
         className={`product-image-primary ${className}`.trim()}

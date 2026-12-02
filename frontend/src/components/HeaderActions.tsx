@@ -1190,11 +1190,23 @@ export default function HeaderActions() {
     saveCartItems(nextCartItems);
   };
 
+  const removeCartItem = (productId: string, itemName: string) => {
+    if (!window.confirm(`Remove "${itemName}" from your cart?`)) return;
+    updateCart(productId, 0);
+  };
+
   const toggleWishlist = (productId: string) => {
     void toggleWishlistItem(productId, !wishlist.includes(productId)).catch(() => undefined);
   };
 
-  const addSearchProductToCart = (product: Product) => updateCart(product.id, (cart[product.id] || 0) + 1, product);
+  const addProductToCart = (product: Product) => {
+    if ((cart[product.id] || 0) > 0) {
+      window.dispatchEvent(new Event("tribull-open-cart"));
+      return;
+    }
+    updateCart(product.id, 1, product);
+  };
+  const addSearchProductToCart = (product: Product) => addProductToCart(product);
   const submitSearch = (searchTerm = query) => {
     const normalizedQuery = searchTerm.trim();
     if (!normalizedQuery) return;
@@ -1413,7 +1425,7 @@ export default function HeaderActions() {
                           </div>
                           <div className="header-account-card__actions header-account-card--wishlist__actions">
                             <button type="button" onClick={() => toggleWishlist(product.id)}>Remove</button>
-                            <button type="button" onClick={() => { updateCart(product.id, (cart[product.id] || 0) + 1, product); }}>Add to Cart</button>
+                            <button type="button" onClick={() => addProductToCart(product)}>Add to Cart</button>
                           </div>
                         </div>
                       )) : (
@@ -1601,7 +1613,7 @@ export default function HeaderActions() {
       {overlay === "cart" && (
         <section className="header-panel header-side-panel" aria-label="Shopping cart">
           <div className="header-panel__heading"><h2>Cart</h2><button type="button" aria-label="Close cart" onClick={closeOverlay}><X size={20} /></button></div>
-          {cartEntries.length ? <><div className="header-cart-list">{cartEntries.map(([id, quantity]) => { const metadata = cartItems[id]; const product = products.find((item) => item.id === (metadata?.productId || id)); const item = product || metadata; if (!item) return null; const currentPrice = product?.price; const variant = metadata?.variant; return <div className="header-list-item header-cart-item" key={id}><img src={product?.image || item.image} alt={product?.name || item.name} /><div><strong>{product?.name || item.name}</strong>{variant && <span className="header-cart-variant">{variant}</span>}{typeof currentPrice === "number" ? <span>{formatPrice(currentPrice)} · <strong>{formatPrice(currentPrice * quantity)}</strong></span> : <span>Product unavailable</span>}<div className="header-quantity"><button type="button" onClick={() => updateCart(id, quantity - 1)} aria-label={`Decrease quantity of ${item.name}`}><Minus size={13} /></button><span>{quantity}</span><button type="button" onClick={() => updateCart(id, quantity + 1)} aria-label={`Increase quantity of ${item.name}`}><Plus size={13} /></button></div></div><button type="button" aria-label={`Remove ${item.name} from cart`} onClick={() => updateCart(id, 0)}><Trash2 size={15} /></button></div>; })}</div><div className="header-cart-total"><span>Total</span><strong>{formatPrice(cartTotal)}</strong></div><button className="header-checkout" type="button" onClick={() => { closeOverlay(); setLocation("/checkout"); }}>Checkout</button></> : <p className="header-empty-state">Your Cart is Empty</p>}
+          {cartEntries.length ? <><div className="header-cart-list">{cartEntries.map(([id, quantity]) => { const metadata = cartItems[id]; const product = products.find((item) => item.id === (metadata?.productId || id)); const item = product || metadata; if (!item) return null; const currentPrice = product?.price; const variant = metadata?.variant; return <div className="header-list-item header-cart-item" key={id}><img src={product?.image || item.image} alt={product?.name || item.name} /><div><strong>{product?.name || item.name}</strong>{variant && <span className="header-cart-variant">{variant}</span>}{typeof currentPrice === "number" ? <span>{formatPrice(currentPrice)} · <strong>{formatPrice(currentPrice * quantity)}</strong></span> : <span>Product unavailable</span>}<div className="header-quantity"><button type="button" onClick={() => updateCart(id, Math.max(1, quantity - 1))} disabled={quantity <= 1} aria-label={`Decrease quantity of ${item.name}`}><Minus size={13} /></button><span>{quantity}</span><button type="button" onClick={() => updateCart(id, quantity + 1)} aria-label={`Increase quantity of ${item.name}`}><Plus size={13} /></button></div></div><button type="button" aria-label={`Remove ${item.name} from cart`} onClick={() => removeCartItem(id, item.name)}><Trash2 size={15} /></button></div>; })}</div><div className="header-cart-total"><span>Total</span><strong>{formatPrice(cartTotal)}</strong></div><button className="header-checkout" type="button" onClick={() => { closeOverlay(); setLocation("/checkout"); }}>Checkout</button></> : <p className="header-empty-state">Your Cart is Empty</p>}
         </section>
       )}
     </>

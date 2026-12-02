@@ -253,7 +253,6 @@ function CategoryProductsView({ categorySlug, entrySlug }: { categorySlug: strin
   const [cart, setCart] = useState<Record<string, number>>(() => {
     try { return JSON.parse(window.localStorage.getItem("tribull-cart") || "{}"); } catch { return {}; }
   });
-  const [addedProduct, setAddedProduct] = useState<string | null>(null);
 
   useEffect(() => {
     if (!catalogTabs.some((tab) => tab.id === selectedTab) && catalogTabs[0]) {
@@ -308,6 +307,22 @@ function CategoryProductsView({ categorySlug, entrySlug }: { categorySlug: strin
     };
   }, []);
 
+  useEffect(() => {
+    const syncCart = () => {
+      try {
+        setCart(JSON.parse(window.localStorage.getItem("tribull-cart") || "{}") as Record<string, number>);
+      } catch {
+        setCart({});
+      }
+    };
+    window.addEventListener("tribull-cart-updated", syncCart);
+    window.addEventListener("storage", syncCart);
+    return () => {
+      window.removeEventListener("tribull-cart-updated", syncCart);
+      window.removeEventListener("storage", syncCart);
+    };
+  }, []);
+
   const visibleCatalog = useMemo(() => {
     const items = catalogTabs.some((tab) => tab.id === selectedTab)
       ? storedCatalog.filter((product) => product.productType === selectedTab)
@@ -324,6 +339,10 @@ function CategoryProductsView({ categorySlug, entrySlug }: { categorySlug: strin
 
   const addToCart = (item: CategoryProduct) => {
     const key = productKey(item);
+    if ((cart[key] || 0) > 0) {
+      window.dispatchEvent(new Event("tribull-open-cart"));
+      return;
+    }
     try {
       const cartItems = JSON.parse(window.localStorage.getItem("tribull-cart-items") || "{}");
       window.localStorage.setItem("tribull-cart-items", JSON.stringify({
@@ -333,12 +352,10 @@ function CategoryProductsView({ categorySlug, entrySlug }: { categorySlug: strin
     } catch {
       // Keep the existing quantity cart usable if metadata storage is unavailable.
     }
-    const nextCart = { ...cart, [key]: (cart[key] || 0) + 1 };
+    const nextCart = { ...cart, [key]: 1 };
     window.localStorage.setItem("tribull-cart", JSON.stringify(nextCart));
     setCart(nextCart);
     window.dispatchEvent(new Event("tribull-cart-updated"));
-    setAddedProduct(key);
-    window.setTimeout(() => setAddedProduct((current) => current === key ? null : current), 1200);
   };
 
   return (
@@ -378,7 +395,7 @@ function CategoryProductsView({ categorySlug, entrySlug }: { categorySlug: strin
       <div className="category-page__grid category-page__grid--products">
         {productsLoading ? <p className="category-products-loading" role="status" aria-live="polite">Loading products...</p> : visibleCatalog.length === 0 ? <p className="header-empty-state">No products found</p> : visibleCatalog.map((item) => {
           const key = productKey(item);
-          return <ProductCard key={item.id} item={item} isWishlisted={wishlist.includes(key)} onWishlist={(source) => { const adding = !wishlist.includes(key); if (adding) animateAddToWishlist(source); void toggleWishlistItem(key, adding).catch(() => undefined); }} onAddToCart={() => addToCart(item)} isAdded={addedProduct === key} />;
+          return <ProductCard key={item.id} item={item} isWishlisted={wishlist.includes(key)} onWishlist={(source) => { const adding = !wishlist.includes(key); if (adding) animateAddToWishlist(source); void toggleWishlistItem(key, adding).catch(() => undefined); }} onAddToCart={() => addToCart(item)} isAdded={(cart[key] || 0) > 0} />;
         })}
       </div>
     </>

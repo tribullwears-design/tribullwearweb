@@ -498,6 +498,11 @@
   background: #f4ebcf;
 }
 
+.product-detail-page .product-detail-cta-cart-icon.is-added {
+  background: var(--tribull-green);
+  color: #fff;
+}
+
 .product-detail-page .product-detail-cta-cart-icon:disabled {
   cursor: not-allowed;
   opacity: .55;
