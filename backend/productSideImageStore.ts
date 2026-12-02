@@ -1,10 +1,10 @@
 import type { Collection } from "mongodb";
 import { randomUUID } from "node:crypto";
 import { getDatabase } from "./database.js";
-import { MAX_PRODUCT_GALLERY_IMAGES } from "../shared/products.js";
+import { MAX_PRODUCT_COLOR_IMAGES } from "../shared/products.js";
 
 export const MAX_PRODUCT_SIDE_IMAGES = 6;
-export const MAX_PRODUCT_COLOR_IMAGES = MAX_PRODUCT_GALLERY_IMAGES;
+export { MAX_PRODUCT_COLOR_IMAGES };
 export const MAX_PRODUCT_SIDE_IMAGE_BYTES = 6 * 1024 * 1024;
 const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 let sideImagesIndexPromise: Promise<void> | undefined;

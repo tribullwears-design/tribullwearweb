@@ -1,8 +1,8 @@
 import { apiFetch } from "./api";
-import { MAX_PRODUCT_GALLERY_IMAGES } from "../../../shared/products";
+import { MAX_PRODUCT_COLOR_IMAGES } from "../../../shared/products";
 
 export const MAX_PRODUCT_SIDE_IMAGES = 6;
-export const MAX_PRODUCT_COLOR_IMAGES = MAX_PRODUCT_GALLERY_IMAGES;
+export { MAX_PRODUCT_COLOR_IMAGES };
 
 async function fetchImageList(endpoint: string, expectedCount: number, errorMessage: string): Promise<Array<string | null>> {
   const response = await apiFetch(endpoint, { cache: "no-store" });

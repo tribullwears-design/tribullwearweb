@@ -87,19 +87,23 @@ function AutoProductSlideshow({ images }: { images: readonly { src: string; alt:
     return () => window.clearInterval(timer);
   }, [images.length, loadedImages.length]);
 
-  return images.map((image, index) => (
-    <img
-      key={image.src}
-      src={image.src}
-      alt={image.alt}
-      aria-hidden={index !== activeIndex}
-      className={`cooperate-option__slideshow-image${image.mobileScale ? ` cooperate-option__slideshow-image--${image.mobileScale}` : ""} ${index === activeIndex ? "is-active" : ""}`}
-      loading="lazy"
-      decoding="async"
-      onLoad={() => setLoadedImages((loaded) => loaded.includes(image.src) ? loaded : [...loaded, image.src])}
-      onError={() => console.error(`Product slideshow image failed to load: ${image.src}`)}
-    />
-  ));
+  return (
+    <div className="cooperate-option__media">
+      {images.map((image, index) => (
+        <img
+          key={image.src}
+          src={image.src}
+          alt={image.alt}
+          aria-hidden={index !== activeIndex}
+          className={`cooperate-option__slideshow-image${image.mobileScale ? ` cooperate-option__slideshow-image--${image.mobileScale}` : ""} ${index === activeIndex ? "is-active" : ""}`}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setLoadedImages((loaded) => loaded.includes(image.src) ? loaded : [...loaded, image.src])}
+          onError={() => console.error(`Product slideshow image failed to load: ${image.src}`)}
+        />
+      ))}
+    </div>
+  );
 }
 
 export default function Home() {

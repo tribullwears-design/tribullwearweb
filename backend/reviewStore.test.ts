@@ -37,6 +37,13 @@ describe("customer reviews", () => {
     mocks.getDatabase.mockResolvedValue({ collection: mocks.collection });
   });
 
+  it("creates review indexes once for repeated store operations", async () => {
+    await listPublicReviews();
+    await listPublicReviews();
+
+    expect(mocks.createIndex).toHaveBeenCalledTimes(2);
+  });
+
   it("saves a review without a photo and returns its public fields", async () => {
     const result = await createReview({
       customerName: "  Asha  ",

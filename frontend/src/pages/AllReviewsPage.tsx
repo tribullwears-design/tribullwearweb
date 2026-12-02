@@ -60,7 +60,6 @@ export default function AllReviewsPage() {
         <section className="all-reviews-page__content" aria-labelledby="all-reviews-heading">
           <p className="all-reviews-page__eyebrow">CUSTOMER FEEDBACK</p>
           <h1 id="all-reviews-heading">All customer reviews</h1>
-          <p className="all-reviews-page__intro">Real feedback from the Tribull community.</p>
 
           {loading && <p className="all-reviews-page__message" role="status">Loading reviews...</p>}
           {!loading && error && (

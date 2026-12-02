@@ -22,12 +22,18 @@ export type ReviewDocument = {
 
 export class ReviewValidationError extends Error {}
 
+let indexesPromise: Promise<void> | undefined;
+
 async function getCollection(): Promise<Collection<ReviewDocument>> {
   const collection = (await getDatabase()).collection<ReviewDocument>("reviews");
-  await Promise.all([
+  indexesPromise ||= Promise.all([
     collection.createIndex({ id: 1 }, { unique: true }),
     collection.createIndex({ createdAt: -1 }),
-  ]);
+  ]).then(() => undefined).catch((error: unknown) => {
+    indexesPromise = undefined;
+    throw error;
+  });
+  await indexesPromise;
   return collection;
 }
 

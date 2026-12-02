@@ -104,8 +104,8 @@ export default function ProductDetailPage() {
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [sideImages, setSideImages] = useState<Array<string | null>>([]);
-  const [colorImages, setColorImages] = useState<Array<string | null> | null>(null);
-  const [isColorImagesLoading, setIsColorImagesLoading] = useState(false);
+  const [colorImagesState, setColorImages] = useState<Array<string | null> | null>(null);
+  const [loadedColorImagesKey, setLoadedColorImagesKey] = useState("");
   const [isSideImagesLoading, setIsSideImagesLoading] = useState(true);
   const [imageFailed, setImageFailed] = useState(false);
   const [isGalleryZoomActive, setIsGalleryZoomActive] = useState(false);
@@ -344,14 +344,17 @@ export default function ProductDetailPage() {
   const availableSizes = product?.sizes || [];
   const initialColor = currentProductColor || getDefaultProductColor(product?.colors);
   const activeColor = selectedColor ?? initialColor;
+  const activeColorImagesKey = `${routeProductId || ""}:${activeColor}`;
+  const colorImages = loadedColorImagesKey === activeColorImagesKey ? colorImagesState : null;
+  const isColorImagesLoading = isTShirtColorVariant && Boolean(activeColor) && loadedColorImagesKey !== activeColorImagesKey;
   useEffect(() => {
     let active = true;
     setColorImages(null);
+    setLoadedColorImagesKey("");
     if (!routeProductId || !activeColor) {
-      setIsColorImagesLoading(false);
+      setLoadedColorImagesKey(activeColorImagesKey);
       return () => { active = false; };
     }
-    setIsColorImagesLoading(true);
     void fetchProductColorImages(routeProductId, activeColor)
       .then((images) => {
         if (!active) return;
@@ -359,20 +362,25 @@ export default function ProductDetailPage() {
           setColorImages(images);
           setImageFailed(false);
         }
-        setIsColorImagesLoading(false);
+        setLoadedColorImagesKey(activeColorImagesKey);
       })
       .catch((error: unknown) => {
         if (active) {
           console.error("Product color gallery request failed.", error);
-          setIsColorImagesLoading(false);
+          setLoadedColorImagesKey(activeColorImagesKey);
         }
       });
     return () => { active = false; };
-  }, [routeProductId, activeColor]);
-  const productImageViews = (colorImages ?? sideImages).slice(0, MAX_PRODUCT_GALLERY_IMAGES);
+  }, [routeProductId, activeColor, activeColorImagesKey]);
+  const colorGalleryImages = colorImages?.slice(0, MAX_PRODUCT_GALLERY_IMAGES);
+  const productImageViews = (colorGalleryImages?.some(Boolean) ? colorGalleryImages : sideImages)
+    .slice(0, MAX_PRODUCT_GALLERY_IMAGES);
   const availableProductImageIndexes = productImageViews.flatMap((image, index) => image ? [index] : []);
   const selectedProductImage = productImageViews[selectedImageIndex] || "";
   const selectedProductImagePosition = availableProductImageIndexes.indexOf(selectedImageIndex);
+  const checkoutProductImage = isTShirtColorVariant
+    ? colorImages?.[MAX_PRODUCT_GALLERY_IMAGES] || selectedProductImage || product?.image || ""
+    : selectedProductImage || product?.image || "";
 
   useEffect(() => {
     if (isColorImagesLoading) return;
@@ -499,7 +507,7 @@ export default function ProductDetailPage() {
   } as const;
 
   const checkoutCurrentProduct = () => {
-    if (isOutOfStock || !product.detailsLoaded) return;
+    if (isOutOfStock || !product.detailsLoaded || isColorImagesLoading) return;
     if (availableSizes.length > 0 && !selectedSize) {
       setSizeError("Please select a size before checking out.");
       return;
@@ -510,7 +518,7 @@ export default function ProductDetailPage() {
       name: product.name,
       price: priceValue,
       originalPrice: originalPriceNumber,
-      image: selectedProductImage || product.image,
+      image: checkoutProductImage,
       ...(appliedCoupon ? {
         couponCode: appliedCoupon.code,
         couponDiscountType: appliedCoupon.discountType,
@@ -526,7 +534,7 @@ export default function ProductDetailPage() {
   };
 
   const addCurrentProductToCart = () => {
-    if (isOutOfStock || !product.detailsLoaded) return;
+    if (isOutOfStock || !product.detailsLoaded || isColorImagesLoading) return;
     if (availableSizes.length > 0 && !selectedSize) {
       setSizeError("Please select a size before adding to cart.");
       return;
@@ -543,7 +551,7 @@ export default function ProductDetailPage() {
       name: product.name,
       price: priceValue,
       originalPrice: originalPriceNumber,
-      image: selectedProductImage || product.image,
+      image: checkoutProductImage,
       ...(appliedCoupon ? {
         couponCode: appliedCoupon.code,
         couponDiscountType: appliedCoupon.discountType,
@@ -637,7 +645,6 @@ export default function ProductDetailPage() {
                 setLocation(productHref(variantProduct));
                 return;
               }
-              if (option.name !== activeColor) setIsColorImagesLoading(true);
               setSelectedColor(option.name);
               setImageFailed(false);
               setIsGalleryZoomActive(false);
@@ -848,7 +855,7 @@ export default function ProductDetailPage() {
             </div>
 
             <div className="product-detail-cta-row">
-              <button type="button" className="product-detail-add-to-cart product-detail-buy-now" onClick={checkoutCurrentProduct} disabled={isOutOfStock || !product.detailsLoaded}>
+              <button type="button" className="product-detail-add-to-cart product-detail-buy-now" onClick={checkoutCurrentProduct} disabled={isOutOfStock || !product.detailsLoaded || isColorImagesLoading}>
                 {isOutOfStock ? null : <ShoppingBag size={18} />}
                 {isOutOfStock ? "Out of stock" : "Buy now"}
                 {!isOutOfStock && <ArrowRight size={18} />}
@@ -857,7 +864,7 @@ export default function ProductDetailPage() {
                 type="button"
                 className="product-detail-cta-cart-icon"
                 onClick={addCurrentProductToCart}
-                disabled={isOutOfStock || !product.detailsLoaded}
+                disabled={isOutOfStock || !product.detailsLoaded || isColorImagesLoading}
                 aria-label="Add to cart"
                 title="Add to cart"
               >
@@ -998,7 +1005,7 @@ export default function ProductDetailPage() {
             className="product-price--sticky"
           />
         </div>
-        <button type="button" onClick={checkoutCurrentProduct} disabled={isOutOfStock || !product.detailsLoaded}>
+        <button type="button" onClick={checkoutCurrentProduct} disabled={isOutOfStock || !product.detailsLoaded || isColorImagesLoading}>
           {isOutOfStock ? "Out of stock" : "Buy now"}
         </button>
       </div>

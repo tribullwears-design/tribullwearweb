@@ -1,4 +1,5 @@
 export const MAX_PRODUCT_GALLERY_IMAGES = 5;
+export const MAX_PRODUCT_COLOR_IMAGES = MAX_PRODUCT_GALLERY_IMAGES + 1;
 
 export type ProductColorImageIndexes = Record<string, number>;
 

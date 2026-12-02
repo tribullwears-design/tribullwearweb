@@ -763,7 +763,7 @@ function ProductColorImagesField({ productId, colors, pendingImages, onPendingIm
   return <section className="admin-product-side-images" aria-label="Product photos by color">
     <div>
       <strong>Photos for each color</strong>
-      <small>Choose Black and upload its photos; choose White to upload its photos. On the website, each photo set appears when that color is selected.</small>
+      <small>Upload up to five gallery photos for each color. Use the final slot for the image shown at checkout.</small>
     </div>
     <label>
       <span>Choose a color to add its photos</span>
@@ -774,9 +774,10 @@ function ProductColorImagesField({ productId, colors, pendingImages, onPendingIm
     {loading ? <p>Loading saved color photos...</p> : <div className="admin-product-side-images__grid">{Array.from({ length: MAX_PRODUCT_COLOR_IMAGES }, (_, index) => {
       const image = images[index] || null;
       const slotKey = `${activeColorKey}:${index}`;
+      const isCheckoutImage = index === MAX_PRODUCT_COLOR_IMAGES - 1;
       return <div className="admin-product-side-images__slot" key={slotKey}>
-        {image ? <img src={image} alt={`${activeColor} product photo ${index + 1}`} /> : <span>Photo {index + 1}</span>}
-        <label className="admin-secondary-button">{savingSlot === slotKey ? "Saving..." : image ? "Change" : "Upload"}
+        {image ? <img src={image} alt={isCheckoutImage ? `${activeColor} checkout image` : `${activeColor} product photo ${index + 1}`} /> : <span>{isCheckoutImage ? "Checkout image" : `Photo ${index + 1}`}</span>}
+        <label className="admin-secondary-button">{savingSlot === slotKey ? "Saving..." : image ? isCheckoutImage ? "Change checkout image" : "Change" : isCheckoutImage ? "Upload checkout image" : "Upload"}
           <input className="admin-product-image-input" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={disabled || savingSlot !== null} onChange={(event) => void uploadImage(event, index)} />
         </label>
         {image && <button className="admin-text-button" type="button" disabled={disabled || savingSlot !== null} onClick={() => void removeImage(index)}>Remove</button>}
