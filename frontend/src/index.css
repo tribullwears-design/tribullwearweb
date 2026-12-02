@@ -4648,10 +4648,6 @@ h2 { margin:0; font:800 clamp(28px, 3.5vw, 52px)/.95 Playfair Display,serif; let
   text-transform: none;
 }
 
-.all-products-card__meta {
-  text-align: left;
-}
-
 .product-card__meta .product-price,
 .all-products-card__meta .product-price,
 .catalog-product-card__body .product-price,
