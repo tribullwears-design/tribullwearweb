@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { apiFetch } from "../lib/api";
 import StorefrontHeader from "../components/StorefrontHeader";
 import ProductPrice from "../components/ProductPrice";
+import CartRemoveDialog from "../components/CartRemoveDialog";
 import { fetchProducts, refreshProducts, type StorefrontProduct } from "../lib/products";
 import { resolveOriginalPrice } from "../lib/productPrice";
 import { createCheckoutSubmission } from "../lib/checkout";
@@ -240,6 +241,7 @@ export default function CheckoutPage() {
     const selection = readCheckoutSelection();
     return selection ? { [selection.productId]: selection.metadata } : readStorage("tribull-cart-items", {});
   });
+  const [pendingCartRemoval, setPendingCartRemoval] = useState<{ id: string; itemName: string } | null>(null);
   const [reviewMode, setReviewMode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
@@ -422,8 +424,7 @@ export default function CheckoutPage() {
   };
 
   const removeCartItem = (id: string, itemName: string) => {
-    if (!window.confirm(`Remove "${itemName}" from your cart?`)) return;
-    updateCartQuantity(id, 0);
+    setPendingCartRemoval({ id, itemName });
   };
 
   const handleFieldChange = (field: keyof CheckoutForm, value: string) => {
@@ -1082,6 +1083,15 @@ export default function CheckoutPage() {
           </div>
         </aside>}
       </main>
+      <CartRemoveDialog
+        itemName={pendingCartRemoval?.itemName ?? null}
+        onCancel={() => setPendingCartRemoval(null)}
+        onConfirm={() => {
+          if (!pendingCartRemoval) return;
+          updateCartQuantity(pendingCartRemoval.id, 0);
+          setPendingCartRemoval(null);
+        }}
+      />
     </div>
   );
 }

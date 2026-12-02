@@ -18,6 +18,7 @@ import { fetchProducts, productHref, refreshProducts } from "../lib/products";
 import { matchesProductSearch } from "../lib/productSearch";
 import { getOrderStatusDisplay } from "../lib/orderStatus";
 import { useSiteLogo } from "../contexts/SiteLogoContext";
+import CartRemoveDialog from "./CartRemoveDialog";
 
 type Cart = Record<string, number>;
 type CartItem = { productId?: string; name: string; price: number; image: string; variant?: string };
@@ -118,6 +119,7 @@ export default function HeaderActions() {
   const [wishlist, setWishlist] = useState<string[]>(() => readStorage("tribull-wishlist", []));
   const [cart, setCart] = useState<Cart>(() => readStorage("tribull-cart", {}));
   const [cartItems, setCartItems] = useState<CartItems>(() => readStorage("tribull-cart-items", {}));
+  const [pendingCartRemoval, setPendingCartRemoval] = useState<{ productId: string; itemName: string } | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [authUser, setAuthUser] = useState<AuthUser>(() => ({
     ...readStorage<AuthUser>("tribull-user", { username: "", isAuthenticated: false }),
@@ -1191,8 +1193,7 @@ export default function HeaderActions() {
   };
 
   const removeCartItem = (productId: string, itemName: string) => {
-    if (!window.confirm(`Remove "${itemName}" from your cart?`)) return;
-    updateCart(productId, 0);
+    setPendingCartRemoval({ productId, itemName });
   };
 
   const toggleWishlist = (productId: string) => {
@@ -1616,6 +1617,15 @@ export default function HeaderActions() {
           {cartEntries.length ? <><div className="header-cart-list">{cartEntries.map(([id, quantity]) => { const metadata = cartItems[id]; const product = products.find((item) => item.id === (metadata?.productId || id)); const item = product || metadata; if (!item) return null; const currentPrice = product?.price; const variant = metadata?.variant; return <div className="header-list-item header-cart-item" key={id}><img src={product?.image || item.image} alt={product?.name || item.name} /><div><strong>{product?.name || item.name}</strong>{variant && <span className="header-cart-variant">{variant}</span>}{typeof currentPrice === "number" ? <span>{formatPrice(currentPrice)} · <strong>{formatPrice(currentPrice * quantity)}</strong></span> : <span>Product unavailable</span>}<div className="header-quantity"><button type="button" onClick={() => updateCart(id, Math.max(1, quantity - 1))} disabled={quantity <= 1} aria-label={`Decrease quantity of ${item.name}`}><Minus size={13} /></button><span>{quantity}</span><button type="button" onClick={() => updateCart(id, quantity + 1)} aria-label={`Increase quantity of ${item.name}`}><Plus size={13} /></button></div></div><button type="button" aria-label={`Remove ${item.name} from cart`} onClick={() => removeCartItem(id, item.name)}><Trash2 size={15} /></button></div>; })}</div><div className="header-cart-total"><span>Total</span><strong>{formatPrice(cartTotal)}</strong></div><button className="header-checkout" type="button" onClick={() => { closeOverlay(); setLocation("/checkout"); }}>Checkout</button></> : <p className="header-empty-state">Your Cart is Empty</p>}
         </section>
       )}
+      <CartRemoveDialog
+        itemName={pendingCartRemoval?.itemName ?? null}
+        onCancel={() => setPendingCartRemoval(null)}
+        onConfirm={() => {
+          if (!pendingCartRemoval) return;
+          updateCart(pendingCartRemoval.productId, 0);
+          setPendingCartRemoval(null);
+        }}
+      />
     </>
   );
 }

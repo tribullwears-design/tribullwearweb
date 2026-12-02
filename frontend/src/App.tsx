@@ -156,6 +156,15 @@ function LegacyCategoryRedirect() {
 //   to keep consistent foreground/background color across components
 // - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
 
+function RouteLoadingFallback() {
+  return (
+    <main className="app-route-loading" role="status" aria-live="polite">
+      <span className="app-route-loading__spinner" aria-hidden="true" />
+      <span>Loading page...</span>
+    </main>
+  );
+}
+
 function App() {
   const [location] = useLocation();
   const [routeLoading, setRouteLoading] = useState(() => location.startsWith("/category/") || location.startsWith("/product/"));
@@ -196,7 +205,7 @@ function App() {
           <TooltipProvider>
             <Toaster />
             <RouteLoadingProvider value={setRouteLoading}>
-              <Suspense fallback={null}>
+              <Suspense fallback={<RouteLoadingFallback />}>
                 <Router />
                 {!routeLoading && !location.startsWith("/admin26") && location !== "/review" && location !== "/review-qr" && location !== "/qr-code" && <SiteFooter />}
               </Suspense>
