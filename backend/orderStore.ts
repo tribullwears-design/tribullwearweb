@@ -13,6 +13,12 @@ export type OrderItem = {
   variant?: string;
   lineTotal: number;
   originalPrice?: number;
+  customization?: {
+    designImage?: string;
+    designFileName: string;
+    specifications: string;
+    hasDesign?: boolean;
+  };
 };
 
 export type OrderDocument = {
@@ -66,7 +72,19 @@ async function getCollection(): Promise<Collection<OrderDocument>> {
 export async function listOrders(status?: string) {
   const collection = await getCollection();
   const filter = status && orderStatuses.includes(status as OrderStatus) ? { status: status as OrderStatus } : {};
-  return collection.find(filter, { projection: { _id: 0, customerId: 0 } }).sort({ createdAt: -1 }).toArray();
+  const orders = await collection.find(filter, {
+    projection: { _id: 0, customerId: 0, "items.customization.designImage": 0 },
+  }).sort({ createdAt: -1 }).toArray();
+  return orders.map((order) => ({
+    ...order,
+    items: order.items.map((item) => item.customization
+      ? { ...item, customization: { ...item.customization, hasDesign: Boolean(item.customization.designFileName) } }
+      : item),
+  }));
+}
+
+export async function findOrderById(id: string) {
+  return (await getCollection()).findOne({ id }, { projection: { _id: 0, customerId: 0 } });
 }
 
 export async function listCustomerOrders(customerId: string, page = 1, limit = 20) {

@@ -24,6 +24,8 @@ const ReviewQrPage = lazy(() => import("./pages/ReviewQrPage"));
 const AllReviewsPage = lazy(() => import("./pages/AllReviewsPage"));
 const FAQsPage = lazy(() => import("./pages/FAQsPage"));
 const ContactPage = lazy(() => import("./pages/ContactPage"));
+const CustomizePage = lazy(() => import("./pages/CustomizePage"));
+const CustomProductPage = lazy(() => import("./pages/CustomProductPage"));
 const TrackOrderPage = lazy(() => import("./pages/TrackOrderPage"));
 const FooterInfoPage = lazy(() => import("./pages/FooterInfoPage"));
 
@@ -79,6 +81,8 @@ function Router() {
       <Route path={"/reviews"} component={AllReviewsPage} />
       <Route path={"/faqs"} component={FAQsPage} />
       <Route path={"/contact"} component={ContactPage} />
+      <Route path={"/customize/:productType"}>{(params) => <CustomProductPage productType={params.productType} />}</Route>
+      <Route path={"/customize"} component={CustomizePage} />
       <Route path={"/track-order"} component={TrackOrderPage} />
       <Route path={"/footer/:slug"} component={FooterInfoPage} />
       <Route path={"/qr-code"} component={ReviewPage} />

@@ -1,5 +1,5 @@
 import {
-  Activity, AlertTriangle, Archive, BarChart3, Bell, Box, Boxes, ChevronDown, ChevronRight, Eye, EyeOff, Megaphone,
+  Activity, AlertTriangle, Archive, BarChart3, Bell, Box, Boxes, ChevronDown, ChevronRight, Download, Eye, EyeOff, Megaphone,
   ClipboardList, DollarSign, FileText, Globe2, Image, LayoutDashboard,
   LifeBuoy, Menu, MoreHorizontal, PackageCheck, PackageOpen, PanelLeftClose, PanelLeftOpen,
   Percent, Plus, Search, Settings, ShoppingBag, SlidersHorizontal, Star, Store, Tag, Truck,
@@ -81,7 +81,7 @@ type StoredProduct = {
   updatedAt: string;
 };
 type OrderStatus = "Pending" | "Processing" | "Shipped" | "Delivered" | "Cancelled";
-type AdminOrderItem = { id: string; name: string; price: number; image: string; quantity: number; variant?: string; lineTotal: number };
+type AdminOrderItem = { id: string; name: string; price: number; image: string; quantity: number; variant?: string; lineTotal: number; customization?: { designFileName: string; specifications: string; hasDesign?: boolean } };
 type AdminOrder = { id: string; customer: { name: string; email: string; phone: string }; shippingAddress: { address: string; apartment: string; city: string; state: string; pinCode: string; country: string }; items: AdminOrderItem[]; subtotal: number; shipping: number; discount: number; total: number; payment: { method: string; status: string }; paymentMode?: "test" | "razorpay" | "cod"; razorpayOrderId?: string; razorpayPaymentId?: string; status: OrderStatus; createdAt: string };
 type AdminUser = { id: string; name: string; email: string; phone?: string; role: AdminRoleTitle; status: "Active" | "Inactive"; permissions: AdminPermissions; source?: "user-credentials" | "admin-datas" };
 type AdminUserRecord = Omit<AdminUser, "email" | "phone"> & { source: "user-credentials" | "admin-datas" };
@@ -3012,7 +3012,39 @@ export default function AdminDashboard({ initialScreen = "dashboard", productId 
             <h2>{selectedOrder.id}</h2>
             <p><strong>{selectedOrder.customer.name}</strong><br />{selectedOrder.customer.email} · {selectedOrder.customer.phone}</p>
             <p>{selectedOrder.shippingAddress.address}, {selectedOrder.shippingAddress.apartment}, {selectedOrder.shippingAddress.city}, {selectedOrder.shippingAddress.state} {selectedOrder.shippingAddress.pinCode}, {selectedOrder.shippingAddress.country}</p>
-            <div className="admin-order-detail-items">{selectedOrder.items.map((item) => <div key={item.id} className="admin-order-detail-item"><img src={item.image} alt={item.name} /><span><strong>{item.name}</strong><small>{item.variant || "Standard"} · {item.quantity} × ₹{item.price.toLocaleString("en-IN")}</small></span><strong>₹{item.lineTotal.toLocaleString("en-IN")}</strong></div>)}</div>
+            <div className="admin-order-detail-items">
+              {selectedOrder.items.map((item, index) => {
+                const designUrl = item.customization?.hasDesign
+                  ? `/api/orders/${encodeURIComponent(selectedOrder.id)}/custom-designs/${index}`
+                  : undefined;
+                return (
+                  <div key={`${item.id}-${index}`} className="admin-order-detail-item">
+                    <img src={item.image} alt={item.name} />
+                    <span>
+                      <strong>{item.name}</strong>
+                      <small>{item.variant || "Standard"} · {item.quantity} × ₹{item.price.toLocaleString("en-IN")}</small>
+                      {item.customization && (
+                        <>
+                          <small>{item.customization.specifications || `Artwork: ${item.customization.designFileName}`}</small>
+                          {designUrl && (
+                            <>
+                              <a className="admin-order-design-preview" href={designUrl} target="_blank" rel="noopener noreferrer">
+                                <img src={designUrl} alt={`Uploaded design: ${item.customization.designFileName}`} loading="lazy" />
+                                <span>View uploaded design</span>
+                              </a>
+                              <a className="admin-small-button admin-order-design-download" href={`${designUrl}?download=1`} download={item.customization.designFileName}>
+                                <Download size={13} /> Download design
+                              </a>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </span>
+                    <strong>₹{item.lineTotal.toLocaleString("en-IN")}</strong>
+                  </div>
+                );
+              })}
+            </div>
             <p>Subtotal: ₹{selectedOrder.subtotal.toLocaleString("en-IN")}<br />Shipping: ₹{selectedOrder.shipping.toLocaleString("en-IN")}<br />Discount: ₹{selectedOrder.discount.toLocaleString("en-IN")}<br /><strong>Total: ₹{selectedOrder.total.toLocaleString("en-IN")}</strong></p>
             <p>Payment: {getCheckoutPaymentLabel(selectedOrder.payment.method)} ({selectedOrder.payment.status})</p>
             <label>Order status<select value={selectedOrder.status} onChange={(event) => void updateOrder(selectedOrder.id, event.target.value as OrderStatus)}><option>Pending</option><option>Processing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select></label>

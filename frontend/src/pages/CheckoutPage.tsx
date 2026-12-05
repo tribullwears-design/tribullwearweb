@@ -11,6 +11,7 @@ import { createCheckoutSubmission } from "../lib/checkout";
 import { getRazorpayPaymentConfig, openRazorpayCheckout } from "../lib/razorpayCheckout";
 import { checkoutPaymentMethods, getCheckoutPaymentLabel, indianStatesAndTerritories, isIndianState, normalizeIndianState, type CheckoutPaymentMethod } from "../../../shared/checkout";
 import { useSiteLogo } from "../contexts/SiteLogoContext";
+import { getCustomProductById } from "../../../shared/customProducts";
 
 type CartEntry = {
   id: string;
@@ -21,12 +22,13 @@ type CartEntry = {
   image: string;
   quantity: number;
   variant?: string;
+  customization?: { designFileName: string; specifications: string };
   lineTotal: number;
   available: boolean;
 };
 
 type CartState = Record<string, number>;
-type CartItemMeta = Partial<StorefrontProduct> & { productId?: string; variant?: string; size?: string; color?: string; couponCode?: string; couponDiscountType?: "percentage" | "fixed"; couponValue?: number; couponMinimumOrderAmount?: number; name?: string; image?: string; price?: number; mrp?: string | number; MRP?: string | number; compareAtPrice?: string | number; compareAt?: string | number; oldPrice?: string | number };
+type CartItemMeta = Partial<StorefrontProduct> & { productId?: string; variant?: string; size?: string; color?: string; couponCode?: string; couponDiscountType?: "percentage" | "fixed"; couponValue?: number; couponMinimumOrderAmount?: number; name?: string; image?: string; price?: number; customization?: { designImage: string; designFileName: string; specifications: string }; mrp?: string | number; MRP?: string | number; compareAtPrice?: string | number; compareAt?: string | number; oldPrice?: string | number };
 type CheckoutSelection = { productId: string; quantity: number; metadata: CartItemMeta };
 type SavedAddress = {
   id: string;
@@ -353,9 +355,10 @@ export default function CheckoutPage() {
       const metadata = cartItems[id];
       const productId = metadata?.productId || id;
       const product = catalogProducts.find((item) => item.id === productId);
+      const customProduct = getCustomProductById(productId);
       const item = metadata || product || {};
 
-      const price = Number(product?.price ?? 0);
+      const price = Number(customProduct?.price ?? product?.price ?? metadata?.price ?? 0);
       const selectedColor = metadata?.color?.trim()
         || metadata?.variant?.match(/Colour:\s*([^/]+)/i)?.[1]?.trim();
       const image = selectedColor
@@ -366,14 +369,22 @@ export default function CheckoutPage() {
       entries.push({
         id,
         productId,
-        name: product?.name ?? item.name ?? "Unavailable product",
+        name: customProduct?.name ?? product?.name ?? item.name ?? "Unavailable product",
         price,
         originalPrice: product?.originalPrice ?? (product ? resolveOriginalPrice(item) : undefined),
-        image,
+        image: metadata?.image ?? product?.image ?? customProduct?.image ?? image,
         quantity,
         variant: item.variant,
+        ...(metadata?.customization ? {
+          customization: {
+            designFileName: metadata.customization.designFileName,
+            specifications: metadata.customization.specifications,
+          },
+        } : {}),
         lineTotal,
-        available: Boolean(product && typeof product.stock === "number" && product.stock >= quantity),
+        available: customProduct
+          ? Boolean(metadata?.customization?.designImage && metadata.size && metadata.color)
+          : Boolean(product && typeof product.stock === "number" && product.stock >= quantity),
       });
     }
 
@@ -575,6 +586,7 @@ export default function CheckoutPage() {
               ...(size ? { size } : {}),
               ...(color ? { color } : {}),
             },
+            ...(metadata?.customization ? { customization: metadata.customization } : {}),
           };
         }),
       });
@@ -1057,6 +1069,7 @@ export default function CheckoutPage() {
                 <div className="checkout-summary__details">
                   <strong>{item.name}</strong>
                   {item.variant && <span>{item.variant}</span>}
+                  {item.customization && <small>Design: {item.customization.designFileName}{item.customization.specifications ? ` · ${item.customization.specifications}` : ""}</small>}
                   {item.available ? <ProductPrice sellingPrice={item.price} originalPrice={item.originalPrice} productName={item.name} /> : <span>Product unavailable</span>}
                   <div className="checkout-item-controls">
                     <button type="button" onClick={() => updateCartQuantity(item.id, Math.max(1, item.quantity - 1))} disabled={item.quantity <= 1} aria-label={`Decrease ${item.name} quantity`}><Minus size={13} /></button>

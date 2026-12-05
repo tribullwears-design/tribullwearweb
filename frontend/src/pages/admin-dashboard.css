@@ -243,6 +243,9 @@
 .admin-order-detail-item img { width: 42px; height: 42px; border-radius: 5px; object-fit: cover; }
 .admin-order-detail-item span { display: flex; flex-direction: column; gap: 3px; }
 .admin-order-detail-item small { color: var(--admin-muted); }
+.admin-order-design-preview { display: inline-flex; width: max-content; align-items: center; gap: 8px; color: var(--admin-ink); font-size: 11px; }
+.admin-order-detail-item .admin-order-design-preview img { width: 56px; height: 56px; border: 1px solid var(--admin-line); object-fit: contain; }
+.admin-order-design-download { display: inline-flex; width: max-content; align-items: center; gap: 5px; }
 .admin-order-detail-modal label { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--admin-muted); font-size: 11px; }
 .admin-order-detail-modal select { min-height: 30px; padding: 0 8px; border: 1px solid var(--admin-line); border-radius: 5px; background: #fbfcfc; color: var(--admin-ink); }
 .admin-admin-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; margin-left: auto; }

@@ -102,6 +102,51 @@ describe("prepareCheckoutOrder", () => {
     expect(checkout.orderItems).toMatchObject([{ variant: "Size: L" }]);
   });
 
+  it("uses the configured server price and retains a validated custom design", async () => {
+    const checkout = await prepareCheckoutOrder({
+      ...request,
+      items: [{
+        id: "custom-oversized-tee",
+        quantity: 2,
+        variant: { size: "L", color: "Black" },
+        customization: {
+          designImage: `data:image/webp;base64,${Buffer.from("artwork").toString("base64")}`,
+          designFileName: "my-design.png",
+          specifications: "Print centered on the chest",
+        },
+      }],
+    });
+
+    expect(checkout.total).toBe(2598);
+    expect(checkout.orderItems).toMatchObject([{
+      id: "custom-oversized-tee",
+      name: "Custom Oversized T-shirt",
+      price: 1299,
+      quantity: 2,
+      variant: "Colour: Black / Size: L / Custom design uploaded",
+      customization: {
+        designFileName: "my-design.png",
+        specifications: "Print centered on the chest",
+      },
+    }]);
+    expect(checkout.orderItems[0].customization?.designImage).toContain("data:image/webp;base64,");
+    expect(mocks.getProduct).not.toHaveBeenCalled();
+  });
+
+  it("rejects custom cart lines without an uploaded design", async () => {
+    await expect(prepareCheckoutOrder({
+      ...request,
+      items: [{ id: "custom-hoodie", quantity: 1, variant: { size: "M", color: "White" } }],
+    })).rejects.toMatchObject({ status: 400, message: "Upload a custom design for Custom Hoodie" });
+  });
+
+  it("rejects custom sizes outside the M, L, and XL range", async () => {
+    await expect(prepareCheckoutOrder({
+      ...request,
+      items: [{ id: "custom-oversized-tee", quantity: 1, variant: { size: "S", color: "Black" } }],
+    })).rejects.toMatchObject({ status: 400, message: "Select a valid size for Custom Oversized T-shirt" });
+  });
+
   it("still requires a size when a product has sizes", async () => {
     await expect(prepareCheckoutOrder({
       ...request,

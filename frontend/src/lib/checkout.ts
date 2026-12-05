@@ -14,7 +14,12 @@ export type CheckoutSubmission = {
   };
   paymentMethod: CheckoutPaymentMethod;
   couponCode?: string;
-  items: Array<{ id: string; quantity: number; variant: { size?: string; color?: string } }>;
+  items: Array<{
+    id: string;
+    quantity: number;
+    variant: { size?: string; color?: string };
+    customization?: { designImage: string; designFileName: string; specifications: string };
+  }>;
 };
 
 export function createCheckoutSubmission(submission: CheckoutSubmission): CheckoutSubmission {

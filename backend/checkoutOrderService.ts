@@ -6,6 +6,10 @@ import type { OrderDocument, OrderItem } from "./orderStore.js";
 import { isIndianState, normalizeIndianState } from "../shared/checkout.js";
 import { findCustomerAddress } from "./customerDataStore.js";
 import { calculateOfferDiscount, findActiveCoupon } from "./marketingStore.js";
+import { getCustomProductById } from "../shared/customProducts.js";
+
+const MAX_CUSTOM_DESIGN_BYTES = 512 * 1024;
+const MAX_CUSTOM_DESIGNS_PER_ORDER_BYTES = 4 * 1024 * 1024;
 
 export class CheckoutValidationError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -19,7 +23,12 @@ type CheckoutRequest = {
   customerId?: string;
   customer: OrderDocument["customer"];
   shippingAddress: OrderDocument["shippingAddress"];
-  items: Array<{ id: string; quantity: number; variant?: { size?: string; color?: string } }>;
+  items: Array<{
+    id: string;
+    quantity: number;
+    variant?: { size?: string; color?: string };
+    customization?: { designImage?: string; designFileName?: string; specifications?: string };
+  }>;
   couponCode?: string;
 };
 
@@ -74,6 +83,7 @@ export async function prepareCheckoutOrder(
   const categories = await listCategories();
   const orderItems: OrderItem[] = [];
   const requestedByProduct = new Map<string, number>();
+  let customDesignBytes = 0;
   for (const item of items) {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new CheckoutValidationError("Cart contains an invalid product or quantity");
     const requested = item as Record<string, unknown>;
@@ -81,6 +91,62 @@ export async function prepareCheckoutOrder(
       || !Number.isInteger(requested.quantity) || (requested.quantity as number) < 1 || (requested.quantity as number) > 99
       || (requested.variant !== undefined && (!requested.variant || typeof requested.variant !== "object" || Array.isArray(requested.variant)))) {
       throw new CheckoutValidationError("Cart contains an invalid product or quantity");
+    }
+
+    const customProduct = getCustomProductById(requested.id);
+    if (customProduct) {
+      const variant = requested.variant as Record<string, unknown> | undefined;
+      const size = typeof variant?.size === "string" ? customProduct.sizes.find((entry) => entry === variant.size) : undefined;
+      const requestedColor = variant?.color;
+      const color = typeof requestedColor === "string"
+        ? customProduct.colors.find((entry) => entry.toLowerCase() === requestedColor.toLowerCase())
+        : undefined;
+      if (!size) throw new CheckoutValidationError(`Select a valid size for ${customProduct.name}`);
+      if (!color) throw new CheckoutValidationError(`Select a valid colour for ${customProduct.name}`);
+
+      const customization = requested.customization;
+      if (!customization || typeof customization !== "object" || Array.isArray(customization)) {
+        throw new CheckoutValidationError(`Upload a custom design for ${customProduct.name}`);
+      }
+      const customDesign = customization as Record<string, unknown>;
+      const designImage = customDesign.designImage;
+      if (typeof designImage !== "string") {
+        throw new CheckoutValidationError(`The custom design details for ${customProduct.name} are invalid`);
+      }
+      const designMatch = designImage.match(/^data:image\/webp;base64,([A-Za-z0-9+/]+={0,2})$/);
+      const designFileName = customDesign.designFileName;
+      const specifications = customDesign.specifications;
+      if (!designMatch || typeof designFileName !== "string" || !designFileName.trim()
+        || designFileName.length > 160 || /[\\/\u0000-\u001f]/.test(designFileName)
+        || typeof specifications !== "string" || specifications.length > 1000) {
+        throw new CheckoutValidationError(`The custom design details for ${customProduct.name} are invalid`);
+      }
+      const imageBytes = Buffer.from(designMatch[1], "base64").length;
+      if (imageBytes === 0 || imageBytes > MAX_CUSTOM_DESIGN_BYTES) {
+        throw new CheckoutValidationError(`The uploaded design for ${customProduct.name} is too large`);
+      }
+      customDesignBytes += imageBytes;
+      if (customDesignBytes > MAX_CUSTOM_DESIGNS_PER_ORDER_BYTES) {
+        throw new CheckoutValidationError("Custom designs in one order exceed the upload limit");
+      }
+
+      const quantity = requested.quantity as number;
+      const variantLabel = `Colour: ${color} / Size: ${size} / Custom design uploaded`;
+      orderItems.push({
+        id: customProduct.id,
+        name: customProduct.name,
+        price: customProduct.price,
+        image: customProduct.imagesByColor[color],
+        quantity,
+        variant: variantLabel,
+        customization: {
+          designImage,
+          designFileName: designFileName.trim(),
+          specifications: specifications.trim(),
+        },
+        lineTotal: customProduct.price * quantity,
+      });
+      continue;
     }
 
     const product = await getProduct(requested.id);

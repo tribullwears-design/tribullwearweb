@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   },
   getSessionAdmin: vi.fn(),
   listOrders: vi.fn(),
+  findOrderById: vi.fn(),
   updateOrderStatus: vi.fn(),
 }));
 
@@ -24,6 +25,7 @@ vi.mock("./orderStore.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./orderStore.js")>();
   return {
     ...actual,
+    findOrderById: mocks.findOrderById,
     listOrders: mocks.listOrders,
     updateOrderStatus: mocks.updateOrderStatus,
   };
@@ -53,6 +55,7 @@ let baseUrl = "";
 
 beforeEach(async () => {
   mocks.session = null;
+  mocks.findOrderById.mockReset().mockResolvedValue(null);
   mocks.listOrders.mockReset().mockResolvedValue([sampleOrder]);
   mocks.updateOrderStatus.mockReset().mockImplementation(async (_id: string, status: string) => ({
     ...sampleOrder,
@@ -82,6 +85,37 @@ function admin(role: "Super Admin" | "Admin" | "Manager" | "Staff" = "Super Admi
 }
 
 describe("admin order routes", () => {
+  it("serves custom designs inline and as downloads to admins with order-view access", async () => {
+    admin("Super Admin");
+    mocks.findOrderById.mockResolvedValue({
+      ...sampleOrder,
+      items: [{
+        ...sampleOrder.items[0],
+        customization: {
+          designImage: "data:image/webp;base64,dGVzdA==",
+          designFileName: "customer's design.webp",
+          specifications: "",
+        },
+      }],
+    });
+
+    const url = `${baseUrl}/api/orders/${sampleOrder.id}/custom-designs/0`;
+    const headers = { cookie: "tribull_admin=valid" };
+    const preview = await fetch(url, { headers });
+    expect(preview.status).toBe(200);
+    expect(preview.headers.get("content-disposition")).toContain("inline;");
+    expect(await preview.text()).toBe("test");
+
+    const download = await fetch(`${url}?download=1`, { headers });
+    expect(download.status).toBe(200);
+    expect(download.headers.get("content-disposition")).toContain("attachment;");
+    expect(download.headers.get("content-disposition")).toContain("filename*=UTF-8''customer's%20design.webp");
+    expect(await download.text()).toBe("test");
+
+    const denied = await fetch(`${url}?download=1`);
+    expect(denied.status).toBe(401);
+  });
+
   it("requires an authenticated order-view permission to list orders", async () => {
     const denied = await fetch(`${baseUrl}/api/orders`);
     expect(denied.status).toBe(401);

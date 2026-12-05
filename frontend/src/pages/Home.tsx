@@ -5,6 +5,7 @@ import { Link } from "wouter";
 import MobileCategoryMenu from "../components/MobileCategoryMenu";
 import HeaderActions from "../components/HeaderActions";
 import MovingNavbar from "../components/MovingNavbar";
+import AutoProductSlideshow from "../components/AutoProductSlideshow";
 import ProductPrice from "../components/ProductPrice";
 import ProductCardImage from "../components/ProductCardImage";
 import { defaultCategoryHierarchy, getStorefrontCategoryHierarchy, getStorefrontHomeCategories, useCategoryHierarchy, type CategoryHierarchy } from "../lib/categoryHierarchy";
@@ -72,37 +73,6 @@ function ProductCard({ productId, item, images, showMeta = true, href, originalP
         {showMeta && <div className="product-card__meta"><h3>{item[1]}</h3><ProductPrice sellingPrice={item[2]} originalPrice={originalPrice} productName={item[1]} /></div>}
       </article>
     </Link>
-  );
-}
-
-function AutoProductSlideshow({ images }: { images: readonly { src: string; alt: string; mobileScale?: "wide" | "square" }[] }) {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [loadedImages, setLoadedImages] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (loadedImages.length !== images.length) return;
-    const timer = window.setInterval(() => {
-      setActiveIndex((index) => (index + 1) % images.length);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [images.length, loadedImages.length]);
-
-  return (
-    <div className="cooperate-option__media">
-      {images.map((image, index) => (
-        <img
-          key={image.src}
-          src={image.src}
-          alt={image.alt}
-          aria-hidden={index !== activeIndex}
-          className={`cooperate-option__slideshow-image${image.mobileScale ? ` cooperate-option__slideshow-image--${image.mobileScale}` : ""} ${index === activeIndex ? "is-active" : ""}`}
-          loading="lazy"
-          decoding="async"
-          onLoad={() => setLoadedImages((loaded) => loaded.includes(image.src) ? loaded : [...loaded, image.src])}
-          onError={() => console.error(`Product slideshow image failed to load: ${image.src}`)}
-        />
-      ))}
-    </div>
   );
 }
 
@@ -535,15 +505,25 @@ export default function Home() {
                 <p>Anything &amp; Anything for<br />your Teams / Office</p>
                 <a className="button cooperate-option__button" href={whatsappUrl("Hi Tribull, I would like to shop for my team.")} target="_blank" rel="noreferrer">+ Shop for your Team</a>
               </div>
-              <AutoProductSlideshow images={corporateProductImages} />
+              <AutoProductSlideshow
+                images={corporateProductImages}
+                className="cooperate-option__media"
+                imageClassName="cooperate-option__slideshow-image"
+                mobileScaleClassPrefix="cooperate-option__slideshow-image--"
+              />
             </Reveal>
             <Reveal className="cooperate-option cooperate-option--custom" id="customize">
               <div className="cooperate-option__copy">
                 <h2>Customize</h2>
                 <p>Design your own t-shirts<br />hoodies &amp; more.</p>
-                <a className="button cooperate-option__button" href={whatsappUrl("Hi Tribull, I would like to customize T-shirts and hoodies.")} target="_blank" rel="noreferrer">+ Customize Now</a>
+                <Link className="button cooperate-option__button" href="/customize">+ Customize Now</Link>
               </div>
-              <AutoProductSlideshow images={customizeProductImages} />
+              <AutoProductSlideshow
+                images={customizeProductImages}
+                className="cooperate-option__media"
+                imageClassName="cooperate-option__slideshow-image"
+                mobileScaleClassPrefix="cooperate-option__slideshow-image--"
+              />
             </Reveal>
           </div>
         </div>
