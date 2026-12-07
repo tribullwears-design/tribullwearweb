@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Camera, Eye, EyeOff, Heart, LockKeyhole, Mail, Phone, Search, ShoppingBag, User, X, Minus, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, Eye, EyeOff, Heart, LockKeyhole, Mail, Phone, Search, ShoppingBag, User, X, Minus, Plus, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { apiFetch } from "../lib/api";
@@ -266,6 +266,12 @@ export default function HeaderActions() {
       window.removeEventListener("tribull-wishlist-updated", syncStores);
       window.removeEventListener("storage", syncStores);
     };
+  }, []);
+
+  useEffect(() => {
+    const openCart = () => setOverlay("cart");
+    window.addEventListener("tribull-open-cart", openCart);
+    return () => window.removeEventListener("tribull-open-cart", openCart);
   }, []);
 
   useEffect(() => {
@@ -1246,7 +1252,14 @@ export default function HeaderActions() {
                   <img src={product.image} alt="" />
                   <span><strong>{product.name}</strong><small>{product.category}</small><b>{formatPrice(product.price)}</b></span>
                 </button>
-                <button className="header-search-result__add" type="button" onClick={() => addSearchProductToCart(product)} aria-label={`Add ${product.name} to cart`}><Plus size={16} /></button>
+                <button
+                  className={`header-search-result__add${cart[product.id] ? " is-added" : ""}`}
+                  type="button"
+                  onClick={() => addSearchProductToCart(product)}
+                  aria-label={cart[product.id] ? `Open cart with ${product.name}` : `Add ${product.name} to cart`}
+                >
+                  {cart[product.id] ? <Check size={16} /> : <Plus size={16} />}
+                </button>
               </div>
             )) : <p className="header-empty-state">No products found. Try another name or category.</p>}
             {query.trim() && searchResults.length > 0 && <button className="header-search-all" type="button" onClick={() => submitSearch()}>View all {searchResults.length} results <ArrowRight size={15} /></button>}

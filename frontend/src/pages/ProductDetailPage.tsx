@@ -1009,7 +1009,7 @@ export default function ProductDetailPage() {
               >
                 <Link href={productHref(recommendation)}>
                   <div className="product-detail-recommendation-card__image">
-                    <ProductCardImage productId={recommendation.id} src={recommendation.image} images={recommendation.images} alt={recommendation.name} decoding="async" />
+                    <ProductCardImage productId={recommendation.id} src={recommendation.image} images={recommendation.images} alt={recommendation.name} preloadHoverImage decoding="async" />
                   </div>
                 </Link>
                 <div className="product-detail-recommendation-card__details">

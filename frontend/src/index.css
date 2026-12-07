@@ -174,6 +174,7 @@ body.header-overlay-open { overflow:hidden; }
 .header-search-result__product b { font:600 13px/1.4 Montserrat,sans-serif !important; }
 .header-search-result__add { display:grid; place-items:center; width:32px; height:32px; border:1px solid rgba(27,54,45,.2); border-radius:50%; background:#fff; color:var(--tribull-green); cursor:pointer; }
 .header-search-result__add:hover { background:var(--tribull-green); color:#fff; }
+.header-search-result__add.is-added { border-color:var(--tribull-green); background:var(--tribull-green); color:#fff; }
 .header-search-results .header-empty-state { margin:24px 0; font-size:13px; line-height:1.6; }
 .header-search-all { display:flex; align-items:center; justify-content:center; gap:8px; min-height:48px; margin-top:14px; border:0; background:transparent; color:var(--tribull-green); cursor:pointer; font:700 12px/1.4 Montserrat,sans-serif !important; letter-spacing:.06em; text-transform:uppercase; }
 .header-search-all:hover { text-decoration:underline; }
@@ -4301,8 +4302,8 @@ h2 { margin:0; font:800 clamp(28px, 3.5vw, 52px)/.95 Playfair Display,serif; let
   .cooperate-option__media { min-height: 240px; }
   .cooperate-option__media img.cooperate-option__slideshow-image--wide,
   .cooperate-option__media img.cooperate-option__slideshow-image--square {
-    transform: scale(1.28);
-    transform-origin: center bottom;
+    object-fit: cover;
+    object-position: center bottom;
   }
 }
 
@@ -4652,6 +4653,15 @@ h2 { margin:0; font:800 clamp(28px, 3.5vw, 52px)/.95 Playfair Display,serif; let
   .search-page__card:hover .product-image-hover,
   .product-detail-recommendation-card:hover .product-image-hover {
     opacity: 1;
+  }
+
+  .product-card-link:not(:has(.product-image-hover)):hover .product-image-primary,
+  .all-products-card:not(:has(.product-image-hover)):hover .product-image-primary,
+  .catalog-product-card:not(:has(.product-image-hover)):hover .product-image-primary,
+  .category-cinema-product:not(:has(.product-image-hover)):hover .product-image-primary,
+  .search-page__card:not(:has(.product-image-hover)):hover .product-image-primary,
+  .product-detail-recommendation-card:not(:has(.product-image-hover)):hover .product-image-primary {
+    transform: scale(1.05);
   }
 
 }

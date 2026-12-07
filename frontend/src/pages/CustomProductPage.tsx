@@ -1,6 +1,6 @@
 import { ArrowLeft, Minus, Plus, ShoppingCart, Upload, X } from "lucide-react";
 import { useRef, useState, type DragEvent, type ChangeEvent } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import StorefrontHeader from "../components/StorefrontHeader";
 import ProductPrice from "../components/ProductPrice";
@@ -32,6 +32,7 @@ type CustomProductPageProps = {
 
 export default function CustomProductPage({ productType, embedded = false }: CustomProductPageProps) {
   const product = getCustomProductByType(productType);
+  const [, setLocation] = useLocation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [color, setColor] = useState<"White" | "Black">("White");
   const [activeGalleryIndex, setActiveGalleryIndex] = useState(0);
@@ -99,44 +100,70 @@ export default function CustomProductPage({ productType, embedded = false }: Cus
     void handleFile(event.dataTransfer.files[0]);
   };
 
-  const addToCart = () => {
+  const buildCartEntry = () => {
     if (!design) {
-      setUploadError("Upload your design before adding this item to cart.");
-      return;
+      setUploadError("Upload your design before continuing.");
+      return null;
     }
     if (!size) {
-      setUploadError("Choose a size before adding this item to cart.");
-      return;
+      setUploadError("Choose a size before continuing.");
+      return null;
     }
+
+    const cartLineId = `${product.id}-${window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+    const variant = `Colour: ${color} / Size: ${size} / Custom design uploaded`;
+    return {
+      cartLineId,
+      metadata: {
+        productId: product.id,
+        name: product.name,
+        price: product.price,
+        image: productImage,
+        size,
+        color,
+        variant,
+        customization: {
+          designImage: design.dataUrl,
+          designFileName: design.fileName,
+          specifications: specifications.trim(),
+        },
+      },
+    };
+  };
+
+  const addToCart = () => {
+    const entry = buildCartEntry();
+    if (!entry) return;
 
     const cart = readStorage<Record<string, number>>("tribull-cart", {});
     const cartItems = readStorage<Record<string, Record<string, unknown>>>("tribull-cart-items", {});
-    const cartLineId = `${product.id}-${window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
-    const variant = `Colour: ${color} / Size: ${size} / Custom design uploaded`;
     try {
-      window.localStorage.setItem("tribull-cart", JSON.stringify({ ...cart, [cartLineId]: quantity }));
+      window.localStorage.setItem("tribull-cart", JSON.stringify({ ...cart, [entry.cartLineId]: quantity }));
       window.localStorage.setItem("tribull-cart-items", JSON.stringify({
         ...cartItems,
-        [cartLineId]: {
-          productId: product.id,
-          name: product.name,
-          price: product.price,
-          image: productImage,
-          size,
-          color,
-          variant,
-          customization: {
-            designImage: design.dataUrl,
-            designFileName: design.fileName,
-            specifications: specifications.trim(),
-          },
-        },
+        [entry.cartLineId]: entry.metadata,
       }));
       window.dispatchEvent(new Event("tribull-cart-updated"));
       toast.success(`${product.name} added to cart.`);
     } catch (error) {
       console.error("Could not save the custom design to the cart.", error);
       toast.error("Could not add this custom design to the cart. Please try a smaller image.");
+    }
+  };
+
+  const buyNow = () => {
+    const entry = buildCartEntry();
+    if (!entry) return;
+    try {
+      window.sessionStorage.setItem("tribull-checkout-selection", JSON.stringify({
+        productId: entry.cartLineId,
+        quantity,
+        metadata: entry.metadata,
+      }));
+      setLocation("/checkout");
+    } catch (error) {
+      console.error("Could not prepare the custom design for checkout.", error);
+      toast.error("Could not continue to checkout. Please try again.");
     }
   };
 
@@ -297,8 +324,11 @@ export default function CustomProductPage({ productType, embedded = false }: Cus
                   <span>{quantity}</span>
                   <button type="button" onClick={() => setQuantity((current) => Math.min(99, current + 1))} aria-label="Increase quantity" disabled={quantity >= 99}><Plus size={15} /></button>
                 </div>
-                <button className="product-detail-add-to-cart custom-product-page__add" type="button" onClick={addToCart} disabled={!design || !size || isProcessing}>
-                  BUY NOW <ShoppingCart size={18} />
+                <button className="product-detail-add-to-cart custom-product-page__add" type="button" onClick={buyNow} disabled={!design || !size || isProcessing}>
+                  BUY NOW
+                </button>
+                <button className="product-detail-cta-cart-icon custom-product-page__cart" type="button" onClick={addToCart} disabled={!design || !size || isProcessing} aria-label={`Add ${product.name} to cart`} title="Add to cart">
+                  <ShoppingCart size={18} />
                 </button>
               </div>
             </section>
