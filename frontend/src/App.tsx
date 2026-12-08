@@ -185,6 +185,15 @@ function App() {
   useLayoutEffect(() => {
     if (location.startsWith("/admin26")) return;
 
+    const sectionId = window.location.hash.slice(1);
+    const section = sectionId ? document.getElementById(sectionId) : null;
+    if (section) {
+      const scrollToSection = () => section.scrollIntoView({ behavior: "instant", block: "start" });
+      scrollToSection();
+      const frame = window.requestAnimationFrame(scrollToSection);
+      return () => window.cancelAnimationFrame(frame);
+    }
+
     const scrollToTop = () => {
       window.scrollTo({ left: 0, top: 0, behavior: "instant" });
       document.documentElement.scrollTop = 0;

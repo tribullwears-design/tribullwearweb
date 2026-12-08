@@ -50,7 +50,7 @@ describe("storefront product identifiers", () => {
     expect(second[0]?.image).toBe("/latest-product.png");
     expect(mocks.apiFetch).toHaveBeenCalledTimes(2);
     expect(mocks.apiFetch).toHaveBeenLastCalledWith("/api/products", {
-      cache: "no-store",
+      cache: "default",
       method: "GET",
       headers: undefined,
       body: undefined,

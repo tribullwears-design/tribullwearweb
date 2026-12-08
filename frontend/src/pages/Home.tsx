@@ -19,7 +19,7 @@ import { useSiteLogo } from "../contexts/SiteLogoContext";
 
 const brandAssets = {
   logo: "/products/logo.png",
-  hero: "/products/homebanner.jpg",
+  hero: "/products/banners/homebanner.webp",
   cinema: "/products/cinema.png",
   sports: "/products/sports.png",
   games: "/products/games.png",
@@ -27,15 +27,15 @@ const brandAssets = {
 };
 
 const corporateProductImages = [
-  { src: "/products/corporate.png", alt: "White corporate polo with Your Logo" },
-  { src: "/products/corporate1.png", alt: "Black corporate polo with Your Logo" },
+  { src: "/products/corporate.webp", alt: "White corporate polo with Your Logo" },
+  { src: "/products/corporate1.webp", alt: "Black corporate polo with Your Logo" },
 ] as const;
 
 const customizeProductImages = [
-  { src: "/products/customize.png", alt: "White oversized t-shirt with Your Design", mobileScale: "wide" },
-  { src: "/products/customize2.png", alt: "Black oversized t-shirt with Your Design", mobileScale: "square" },
-  { src: "/products/customize1.png", alt: "White hoodie with Your Design" },
-  { src: "/products/customize3.png", alt: "Black hoodie with Your Design" },
+  { src: "/products/customize.webp", alt: "White oversized t-shirt with Your Design", mobileScale: "wide" },
+  { src: "/products/customize2.webp", alt: "Black oversized t-shirt with Your Design", mobileScale: "square" },
+  { src: "/products/customize1.webp", alt: "White hoodie with Your Design" },
+  { src: "/products/customize3.webp", alt: "Black hoodie with Your Design" },
 ] as const;
 
 const whatsappUrl = (message: string) => `https://wa.me/916385400605?text=${encodeURIComponent(message)}`;
@@ -103,6 +103,7 @@ export default function Home() {
   const [lifestylePendingIndex, setLifestylePendingIndex] = useState<number | null>(null);
   const [lifestyleMediaReady, setLifestyleMediaReady] = useState(false);
   const [lifestyleSectionVisible, setLifestyleSectionVisible] = useState(false);
+  const [lifestyleLoadedIds, setLifestyleLoadedIds] = useState<Set<string>>(() => new Set());
   const touchStartX = useRef<number | null>(null);
   const lifestyleVideoRefs = useRef(new Map<string, HTMLVideoElement>());
 
@@ -163,7 +164,7 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/videos", { cache: "no-store" }).then(async (response) => {
+    void fetch("/api/videos", { cache: "default" }).then(async (response) => {
       if (!response.ok) throw new Error("Videos could not be loaded.");
       const savedVideos = await response.json() as HomeVideo[];
       if (active) {
@@ -254,8 +255,6 @@ export default function Home() {
 
   const lifestyleSlides = homeVideos;
   const maxLifestyleIndex = Math.max(0, lifestyleSlides.length - lifestyleVisibleCount);
-  const lifestylePreloadStart = Math.max(0, lifestyleIndex - 1);
-  const lifestylePreloadEnd = lifestyleIndex + Math.max(2, Math.min(lifestyleVisibleCount, 2));
 
   const scrollLifestyle = (direction: "left" | "right") => {
     if (lifestyleTransitioning || lifestylePendingIndex !== null) return;
@@ -299,6 +298,15 @@ export default function Home() {
   };
 
   const handleLifestyleVideoLoadedData = (index: number) => {
+    const video = lifestyleSlides[index];
+    if (video) {
+      setLifestyleLoadedIds((current) => {
+        if (current.has(video.id)) return current;
+        const next = new Set(current);
+        next.add(video.id);
+        return next;
+      });
+    }
     if (index !== lifestylePendingIndex) return;
     setLifestyleTransitioning(true);
     setLifestyleIndex(index);
@@ -409,7 +417,7 @@ export default function Home() {
                 <picture>
                   <source
                     media="(max-width: 640px)"
-                    srcSet="/products/banners/banner2.png"
+                    srcSet="/products/banners/banner2.webp"
                   />
                   <img
                     src={homeBanner?.image || brandAssets.hero}
@@ -626,7 +634,11 @@ export default function Home() {
               >
                 {lifestyleSlides.map((video, index) => (
                   <div
-                    className={cls("lifestyle-video", index === lifestyleIndex ? "lifestyle-video--active" : null)}
+                    className={cls(
+                      "lifestyle-video",
+                      index === lifestyleIndex ? "lifestyle-video--active" : null,
+                      lifestyleLoadedIds.has(video.id) ? "lifestyle-video--loaded" : null,
+                    )}
                     key={`${video.id}-${index}`}
                     ref={index === 0 ? lifestyleSlideRef : undefined}
                   >
@@ -635,13 +647,13 @@ export default function Home() {
                         if (element) lifestyleVideoRefs.current.set(video.id, element);
                         else lifestyleVideoRefs.current.delete(video.id);
                       }}
-                      src={lifestyleMediaReady && (index === lifestylePendingIndex || (index >= lifestylePreloadStart && index < lifestylePreloadEnd)) ? video.url : undefined}
+                      src={lifestyleMediaReady && (index === lifestylePendingIndex || index === lifestyleIndex) ? video.url : undefined}
                       poster={video.thumbnail}
                       autoPlay={lifestyleMediaReady && lifestyleSectionVisible && index === lifestyleIndex}
                       loop
                       muted
                       playsInline
-                      preload={!lifestyleMediaReady || (index < lifestylePreloadStart && index !== lifestylePendingIndex) || (index >= lifestylePreloadEnd && index !== lifestylePendingIndex) ? "none" : "auto"}
+                      preload={lifestyleMediaReady && (index === lifestylePendingIndex || index === lifestyleIndex) ? "metadata" : "none"}
                       onLoadedData={() => handleLifestyleVideoLoadedData(index)}
                       onError={() => handleLifestyleVideoError(index)}
                       aria-label={`${video.title} lifestyle video`}

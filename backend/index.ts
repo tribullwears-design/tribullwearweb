@@ -99,7 +99,7 @@ async function startServer() {
   validateCustomerAuthConfiguration();
 
   const app = express();
-  const publicCatalogCache = "no-store";
+  const publicCatalogCache = "public, max-age=15, stale-while-revalidate=30";
   configureProxyTrust(app);
   const server = createServer(app);
   app.use(express.json({
@@ -518,10 +518,10 @@ async function startServer() {
     try { const category = await removeSubcategory(req.params.parent, req.params.value); if (!category) return res.status(404).json({ error: "Parent category not found" }); res.json(category); } catch (error) { sendError(res, error); }
   });
   app.get("/api/banners", async (_req, res) => {
-    try { res.set("Cache-Control", publicCatalogCache); res.json(await listBanners()); } catch (error) { sendBannerError(res, error); }
+    try { res.set("Cache-Control", "no-store"); res.json(await listBanners()); } catch (error) { sendBannerError(res, error); }
   });
   app.get("/api/banners/:categoryId", async (req, res) => {
-    try { res.set("Cache-Control", "no-store"); res.json(await getStorefrontBanner(req.params.categoryId)); } catch (error) { sendBannerError(res, error); }
+    try { res.set("Cache-Control", publicCatalogCache); res.json(await getStorefrontBanner(req.params.categoryId)); } catch (error) { sendBannerError(res, error); }
   });
   app.get("/api/banners/:categoryId/image", async (req, res) => {
     try {
@@ -1069,7 +1069,7 @@ async function startServer() {
   });
   app.get("/api/reviews", async (_req, res) => {
     try {
-      res.set("Cache-Control", "no-store");
+      res.set("Cache-Control", publicCatalogCache);
       res.json(await listPublicReviews());
     } catch (error) {
       console.error("Could not load customer reviews.", error);

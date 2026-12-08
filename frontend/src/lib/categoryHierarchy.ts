@@ -252,7 +252,7 @@ async function requestCategoryHierarchy() {
   const url = "/api/categories";
   let response: Response;
   try {
-    response = await apiFetch(url, { cache: "no-store" });
+    response = await apiFetch(url, { cache: "default" });
   } catch (error) {
     console.error("CATEGORY API ERROR", {
       status: "unavailable",

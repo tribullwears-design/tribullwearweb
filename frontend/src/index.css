@@ -1886,8 +1886,11 @@ h2 { margin:0; font:800 clamp(28px, 3.5vw, 52px)/.95 Playfair Display,serif; let
 .lifestyle-slider { --lifestyle-peek: 150px; position:relative; padding:0 18px; touch-action: pan-y; }
 .lifestyle-grid { width:100%; min-width:0; overflow:hidden; margin-left:calc(var(--lifestyle-peek) * -1); padding-left:var(--lifestyle-peek); padding-right:var(--lifestyle-peek); }
 .lifestyle-grid__track { display:flex; gap:18px; width:max-content; transform:translate3d(0, 0, 0); will-change:transform; }
-.lifestyle-video { flex:0 0 300px; width:300px; height:452px; min-width:0; overflow:hidden; border-radius:16px; background:#f3f1e8; }
-.lifestyle-video video { display:block; width:100%; height:100%; object-fit:cover; object-position:center; transition:transform .5s var(--ease-out); }
+.lifestyle-video { position:relative; flex:0 0 300px; width:300px; height:452px; min-width:0; overflow:hidden; border-radius:16px; background:#f3f1e8; }
+.lifestyle-video::after { content:""; position:absolute; inset:0; z-index:0; background:linear-gradient(110deg,#efede4 25%,#f8f7f1 42%,#efede4 59%); background-size:200% 100%; animation:lifestyle-loading 1.4s linear infinite; pointer-events:none; }
+.lifestyle-video--loaded::after { display:none; }
+.lifestyle-video video { position:relative; z-index:1; display:block; width:100%; height:100%; object-fit:cover; object-position:center; transition:transform .5s var(--ease-out); }
+@keyframes lifestyle-loading { to { background-position-x:-200%; } }
 .lifestyle-video:hover video { transform:scale(1.04); }
 .lifestyle-slider__arrow { position:absolute; top:50%; z-index:1; display:grid; place-items:center; width:36px; height:36px; padding:0; border:1px solid var(--tribull-green); border-radius:50%; background:var(--tribull-green); color:var(--tribull-cream); transform:translateY(-50%); cursor:pointer; transition:transform .25s var(--ease-out), opacity .25s ease; }
 .lifestyle-slider__arrow:hover { transform:translateY(-50%); }

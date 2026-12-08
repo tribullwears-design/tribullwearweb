@@ -27,7 +27,7 @@ export function loadBanners() {
 }
 
 export function loadCategoryBanner(categoryId: string) {
-  return request<CategoryBanner | null>(`/api/banners/${encodeURIComponent(categoryId)}`, { cache: "no-store" });
+  return request<CategoryBanner | null>(`/api/banners/${encodeURIComponent(categoryId)}`, { cache: "default" });
 }
 
 export function saveBanner(categoryId: string, image: string, fields: { title?: string; subtitle?: string; link?: string } = {}) {

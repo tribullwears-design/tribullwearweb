@@ -191,7 +191,7 @@ function ProductCard({ item, isWishlisted, onWishlist, onAddToCart, isAdded }: {
             type="button"
             className={`category-catalog-card__cart ${isAdded ? "is-added" : ""}`}
             onClick={(event) => { event.preventDefault(); event.stopPropagation(); onAddToCart(); }}
-            aria-label={isAdded ? `${item.name} added to cart` : `Add ${item.name} to cart`}
+            aria-label={isAdded ? `Add another ${item.name} to cart` : `Add ${item.name} to cart`}
           >
             {isAdded ? <Check size={13} /> : <ShoppingCart size={13} />}
           </button>
@@ -339,10 +339,6 @@ function CategoryProductsView({ categorySlug, entrySlug }: { categorySlug: strin
 
   const addToCart = (item: CategoryProduct) => {
     const key = productKey(item);
-    if ((cart[key] || 0) > 0) {
-      window.dispatchEvent(new Event("tribull-open-cart"));
-      return;
-    }
     try {
       const cartItems = JSON.parse(window.localStorage.getItem("tribull-cart-items") || "{}");
       window.localStorage.setItem("tribull-cart-items", JSON.stringify({
@@ -352,7 +348,7 @@ function CategoryProductsView({ categorySlug, entrySlug }: { categorySlug: strin
     } catch {
       // Keep the existing quantity cart usable if metadata storage is unavailable.
     }
-    const nextCart = { ...cart, [key]: 1 };
+    const nextCart = { ...cart, [key]: (cart[key] || 0) + 1 };
     window.localStorage.setItem("tribull-cart", JSON.stringify(nextCart));
     setCart(nextCart);
     window.dispatchEvent(new Event("tribull-cart-updated"));

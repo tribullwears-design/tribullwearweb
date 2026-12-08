@@ -22,7 +22,7 @@ async function readError(response: Response, fallback: string) {
 }
 
 export async function fetchPublicReviews() {
-  const response = await apiFetch("/api/reviews", { cache: "no-store" });
+  const response = await apiFetch("/api/reviews", { cache: "default" });
   if (!response.ok) throw new Error(await readError(response, "Unable to load reviews"));
   return await response.json() as PublicReview[];
 }

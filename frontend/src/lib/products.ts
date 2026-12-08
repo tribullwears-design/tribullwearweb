@@ -146,7 +146,7 @@ let productRequestGeneration = 0;
 
 async function request<T>(path: string, method: "GET" | "POST" | "PATCH", body?: unknown): Promise<T> {
   const response = await apiFetch(path, {
-    cache: "no-store",
+    cache: method === "GET" ? "default" : "no-store",
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,

@@ -99,10 +99,10 @@ export default function MobileCategoryMenu() {
                   <img className="mobile-category-menu__icon mobile-category-menu__icon--feature" src="/products/icons/coprate%20icon.png" alt="" />
                   Corporate
                 </a>
-                <a href="/#customize" onClick={closeMenu}>
+                <Link href="/customize" onClick={closeMenu}>
                   <img className="mobile-category-menu__icon mobile-category-menu__icon--feature" src="/products/icons/custm%20icon.png" alt="" />
                   Customize
-                </a>
+                </Link>
               </div>
               <div className="mobile-category-menu__contact">
                 <span>Get in touch</span>
