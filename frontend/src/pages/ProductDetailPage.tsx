@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, PackageCheck, Plus, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Truck } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flame, Layers, Minus, PackageCheck, Plus, ShieldCheck, Shirt, ShoppingBag, ShoppingCart, Sparkles, Truck } from "lucide-react";
 import HeaderActions from "../components/HeaderActions";
 import MobileCategoryMenu from "../components/MobileCategoryMenu";
 import ProductPrice from "../components/ProductPrice";
@@ -532,11 +532,11 @@ export default function ProductDetailPage() {
   const finalProductTotal = Math.max(0, productSubtotal - couponDiscountTotal);
 
   const benefitItems = [
-    { title: "Fit", detail: "Relaxed" },
-    { title: "Collar", detail: "Classic" },
-    { title: "Occasion", detail: "Casual" },
-    { title: "Fabric", detail: "Cotton blend" },
-    { title: "Style", detail: product.category },
+    { icon: Layers, title: "Premium Quality Fabric", detail: "Soft, comfortable and premium-quality fabric for everyday wear." },
+    { icon: Flame, title: "Warm & Cozy Feel", detail: "Designed to keep you comfortable and cozy throughout the day." },
+    { icon: Shirt, title: "Trendy Oversized Fit", detail: "Relaxed fit for a modern streetwear look." },
+    { icon: ShieldCheck, title: "Durable Stitching", detail: "Made with attention to detail for lasting everyday use." },
+    { icon: Sparkles, title: "Easy to Style", detail: "Perfect for casual outings, travel and everyday streetwear." },
   ];
 
   const accordionMap = {
@@ -959,10 +959,13 @@ export default function ProductDetailPage() {
 
         <section className="product-detail-benefits" aria-label="Product benefits">
           <h2>Key highlights</h2>
-          {benefitItems.map((benefit) => (
+          {benefitItems.map(({ icon: Icon, ...benefit }) => (
             <div key={benefit.title} className="product-detail-benefit">
-              <span>{benefit.title}</span>
-              <small>{benefit.detail}</small>
+              <span className="product-detail-benefit__icon" aria-hidden="true"><Icon size={28} strokeWidth={1.6} /></span>
+              <div className="product-detail-benefit__copy">
+                <h3>{benefit.title}</h3>
+                <p>{benefit.detail}</p>
+              </div>
             </div>
           ))}
         </section>
