@@ -632,34 +632,41 @@ export default function Home() {
                   transition: lifestyleTransitioning ? "transform 0.7s cubic-bezier(.23,1,.32,1)" : "none",
                 }}
               >
-                {lifestyleSlides.map((video, index) => (
-                  <div
-                    className={cls(
-                      "lifestyle-video",
-                      index === lifestyleIndex ? "lifestyle-video--active" : null,
-                      lifestyleLoadedIds.has(video.id) ? "lifestyle-video--loaded" : null,
-                    )}
-                    key={`${video.id}-${index}`}
-                    ref={index === 0 ? lifestyleSlideRef : undefined}
-                  >
-                    <video
-                      ref={(element) => {
-                        if (element) lifestyleVideoRefs.current.set(video.id, element);
-                        else lifestyleVideoRefs.current.delete(video.id);
-                      }}
-                      src={lifestyleMediaReady && (index === lifestylePendingIndex || index === lifestyleIndex) ? video.url : undefined}
-                      poster={video.thumbnail}
-                      autoPlay={lifestyleMediaReady && lifestyleSectionVisible && index === lifestyleIndex}
-                      loop
-                      muted
-                      playsInline
-                      preload={lifestyleMediaReady && (index === lifestylePendingIndex || index === lifestyleIndex) ? "metadata" : "none"}
-                      onLoadedData={() => handleLifestyleVideoLoadedData(index)}
-                      onError={() => handleLifestyleVideoError(index)}
-                      aria-label={`${video.title} lifestyle video`}
-                    />
-                  </div>
-                ))}
+                {lifestyleSlides.map((video, index) => {
+                  const isVisible = index >= lifestyleIndex && index <= lifestyleIndex + lifestyleVisibleCount;
+                  const hasLoaded = lifestyleLoadedIds.has(video.id);
+                  const shouldLoad = lifestyleMediaReady
+                    && (isVisible || index === lifestylePendingIndex || hasLoaded);
+
+                  return (
+                    <div
+                      className={cls(
+                        "lifestyle-video",
+                        index === lifestyleIndex ? "lifestyle-video--active" : null,
+                        hasLoaded ? "lifestyle-video--loaded" : null,
+                      )}
+                      key={`${video.id}-${index}`}
+                      ref={index === 0 ? lifestyleSlideRef : undefined}
+                    >
+                      <video
+                        ref={(element) => {
+                          if (element) lifestyleVideoRefs.current.set(video.id, element);
+                          else lifestyleVideoRefs.current.delete(video.id);
+                        }}
+                        src={shouldLoad ? video.url : undefined}
+                        poster={video.thumbnail}
+                        autoPlay={lifestyleMediaReady && lifestyleSectionVisible && index === lifestyleIndex}
+                        loop
+                        muted
+                        playsInline
+                        preload={shouldLoad ? "metadata" : "none"}
+                        onLoadedData={() => handleLifestyleVideoLoadedData(index)}
+                        onError={() => handleLifestyleVideoError(index)}
+                        aria-label={`${video.title} lifestyle video`}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
             <button
