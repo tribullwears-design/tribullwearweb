@@ -4,8 +4,10 @@ import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import StorefrontHeader from "../components/StorefrontHeader";
 import ProductPrice from "../components/ProductPrice";
+import ProductInformationSections, { ProductPerformanceFeatures } from "../components/ProductInformationSections";
 import { getCustomProductByType } from "../../../shared/customProducts";
 import { optimizeImageForUpload } from "../lib/optimizeImage";
+import "./ProductDetailPage.css";
 import "./CustomProductPage.css";
 
 const MAX_SOURCE_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -331,10 +333,11 @@ export default function CustomProductPage({ productType, embedded = false }: Cus
                   <ShoppingCart size={18} />
                 </button>
               </div>
+              <ProductPerformanceFeatures />
             </section>
           </div>
-
         </div>
+        <ProductInformationSections />
       </main>
     </>
   );

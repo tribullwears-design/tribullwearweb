@@ -1,8 +1,9 @@
-import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flame, Layers, Minus, PackageCheck, Plus, ShieldCheck, Shirt, ShoppingBag, ShoppingCart, Sparkles, Truck } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus, ShoppingBag, ShoppingCart } from "lucide-react";
 import HeaderActions from "../components/HeaderActions";
 import MobileCategoryMenu from "../components/MobileCategoryMenu";
 import ProductPrice from "../components/ProductPrice";
 import ProductCardImage from "../components/ProductCardImage";
+import ProductInformationSections, { ProductPerformanceFeatures } from "../components/ProductInformationSections";
 import MovingNavbar from "../components/MovingNavbar";
 import { resolveOriginalPrice, type OriginalPriceFields } from "../lib/productPrice";
 import { fetchProducts, getCachedProducts, productHref, productIdFromRouteParam, type StorefrontProduct } from "../lib/products";
@@ -129,8 +130,6 @@ export default function ProductDetailPage() {
   const [isProductLoading, setIsProductLoading] = useState(true);
   const [productLoadError, setProductLoadError] = useState(false);
   const [productRetry, setProductRetry] = useState(0);
-  const [activeInfoTab, setActiveInfoTab] = useState<"details" | "fit" | "shipping">("details");
-  const [isInfoOpen, setIsInfoOpen] = useState(true);
   const [headerCartCount, setHeaderCartCount] = useState(0);
   const [addedRecommendation, setAddedRecommendation] = useState<string | null>(null);
   const [cart, setCart] = useState<Record<string, number>>(() => {
@@ -421,8 +420,15 @@ export default function ProductDetailPage() {
     return () => { active = false; };
   }, [activeColor, colorVariantImagesKey, product?.id, productColorOptions.length, productColorOptionsKey]);
   const colorGalleryImages = colorImages?.slice(0, MAX_PRODUCT_GALLERY_IMAGES);
-  const productImageViews = (colorGalleryImages?.some(Boolean) ? colorGalleryImages : sideImages)
-    .slice(0, MAX_PRODUCT_GALLERY_IMAGES);
+  const productImageViews = (
+    colorGalleryImages?.some(Boolean)
+      ? colorGalleryImages
+      : sideImages.some(Boolean)
+        ? sideImages
+        : product?.image
+          ? [product.image]
+          : []
+  ).slice(0, MAX_PRODUCT_GALLERY_IMAGES);
   const availableProductImageIndexes = productImageViews.flatMap((image, index) => image ? [index] : []);
   const selectedProductImage = productImageViews[selectedImageIndex] || "";
   const selectedProductImagePosition = availableProductImageIndexes.indexOf(selectedImageIndex);
@@ -530,29 +536,6 @@ export default function ProductDetailPage() {
   const productDiscountTotal = productDiscountPerUnit * quantity;
   const couponDiscountTotal = Math.min(productSubtotal, Math.round(couponDiscountPerUnit * quantity * 100) / 100);
   const finalProductTotal = Math.max(0, productSubtotal - couponDiscountTotal);
-
-  const benefitItems = [
-    { icon: Layers, title: "Premium Quality Fabric", detail: "Soft, comfortable and premium-quality fabric for everyday wear." },
-    { icon: Flame, title: "Warm & Cozy Feel", detail: "Designed to keep you comfortable and cozy throughout the day." },
-    { icon: Shirt, title: "Trendy Oversized Fit", detail: "Relaxed fit for a modern streetwear look." },
-    { icon: ShieldCheck, title: "Durable Stitching", detail: "Made with attention to detail for lasting everyday use." },
-    { icon: Sparkles, title: "Easy to Style", detail: "Perfect for casual outings, travel and everyday streetwear." },
-  ];
-
-  const accordionMap = {
-    details: {
-      title: "Product Details",
-      content: "Crafted for everyday streetwear rotation, this tee balances soft-touch comfort with understated structure. The fabric is breathable, durable, and printed to stay fresh through repeat wear.",
-    },
-    fit: {
-      title: "Fit & Care",
-      content: "Standard fit with a roomier silhouette. Machine wash cold with like colors, inside out. Avoid direct ironing on the print and do not use bleach.",
-    },
-    shipping: {
-      title: "Shipping & Returns",
-      content: "Dispatch within 24–48 hours. Easy exchanges within eligible return windows for unworn items. Delivery estimates vary by PIN code and courier availability.",
-    },
-  } as const;
 
   const checkoutCurrentProduct = () => {
     if (isOutOfStock || !product.detailsLoaded || isColorImagesLoading) return;
@@ -753,7 +736,7 @@ export default function ProductDetailPage() {
           >
             <div className="product-detail-gallery__status">
               <span className="product-detail-gallery__count">
-                {isSideImagesLoading
+                {isSideImagesLoading && !selectedProductImage
                   ? "Loading"
                   : `${String(selectedProductImagePosition >= 0 ? selectedProductImagePosition + 1 : 0).padStart(2, "0")} / ${String(availableProductImageIndexes.length).padStart(2, "0")}`}
               </span>
@@ -941,62 +924,11 @@ export default function ProductDetailPage() {
               </button>
             </div>
 
-            <div className="product-detail-features" aria-label="Performance details">
-              {[
-                { icon: ShieldCheck, label: "Premium quality" },
-                { icon: Truck, label: "Free shipping" },
-                { icon: PackageCheck, label: "Express dispatch" },
-                { icon: Sparkles, label: "Limited edit" },
-              ].map(({ icon: Icon, label }) => (
-                <div key={label} className="product-detail-feature">
-                  <Icon size={18} />
-                  <span>{label}</span>
-                </div>
-              ))}
-            </div>
+            <ProductPerformanceFeatures />
           </section>
         </div>
 
-        <section className="product-detail-benefits" aria-label="Product benefits">
-          <h2>Key highlights</h2>
-          {benefitItems.map(({ icon: Icon, ...benefit }) => (
-            <div key={benefit.title} className="product-detail-benefit">
-              <span className="product-detail-benefit__icon" aria-hidden="true"><Icon size={28} strokeWidth={1.6} /></span>
-              <div className="product-detail-benefit__copy">
-                <h3>{benefit.title}</h3>
-                <p>{benefit.detail}</p>
-              </div>
-            </div>
-          ))}
-        </section>
-
-        <section className="product-detail-info" aria-label="Product details and policies">
-          <h2>Product description</h2>
-          <div className="product-detail-info__tabs" aria-label="Product details">
-            {Object.entries(accordionMap).map(([key, item]) => {
-              const isActive = activeInfoTab === key && isInfoOpen;
-              return (
-                <div className={`product-detail-info__item ${isActive ? "is-active" : ""}`} key={key}>
-                  <button
-                    type="button"
-                    aria-expanded={isActive}
-                    onClick={() => {
-                      if (activeInfoTab === key) setIsInfoOpen((open) => !open);
-                      else {
-                        setActiveInfoTab(key as typeof activeInfoTab);
-                        setIsInfoOpen(true);
-                      }
-                    }}
-                  >
-                    <span>{item.title}</span>
-                    {isActive ? <Minus size={17} /> : <Plus size={17} />}
-                  </button>
-                  {isActive ? <p>{item.content}</p> : null}
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <ProductInformationSections />
 
         <section className="product-detail-recommendations" aria-labelledby="you-may-also-like">
           <div className="product-detail-recommendations__header">
@@ -1012,7 +944,7 @@ export default function ProductDetailPage() {
               >
                 <Link href={productHref(recommendation)}>
                   <div className="product-detail-recommendation-card__image">
-                    <ProductCardImage productId={recommendation.id} src={recommendation.image} images={recommendation.images} alt={recommendation.name} preloadHoverImage decoding="async" />
+                    <ProductCardImage productId={recommendation.id} src={recommendation.image} images={recommendation.images} alt={recommendation.name} loading="lazy" decoding="async" />
                   </div>
                 </Link>
                 <div className="product-detail-recommendation-card__details">

@@ -128,7 +128,7 @@ export default function ProductCardImage({
           alt=""
           aria-hidden="true"
           className="product-image-hover"
-          loading="eager"
+          loading={preloadHoverImage ? "eager" : "lazy"}
           decoding="async"
           draggable={false}
         />

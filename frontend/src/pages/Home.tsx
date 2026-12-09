@@ -523,7 +523,7 @@ export default function Home() {
             <Reveal className="cooperate-option cooperate-option--custom" id="customize">
               <div className="cooperate-option__copy">
                 <h2>Customize</h2>
-                <p>Design your own t-shirts<br />hoodies &amp; more.</p>
+                <p>Design your own <span className="cooperate-option__nowrap">t-shirts, oversized</span><br />hoodies &amp; more.</p>
                 <Link className="button cooperate-option__button" href="/customize">+ Customize Now</Link>
               </div>
               <AutoProductSlideshow
