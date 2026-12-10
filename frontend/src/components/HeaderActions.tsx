@@ -49,6 +49,48 @@ type OrderEntry = {
 };
 
 const orderProgressLabels = ["Order Placed", "Processing", "Shipped", "Delivered"];
+let customerAuthCache: { expiresAt: number; user: AuthUser } | undefined;
+let customerAuthRequest: Promise<AuthUser> | undefined;
+
+function loadCustomerAuth(): Promise<AuthUser> {
+  if (customerAuthCache && customerAuthCache.expiresAt > Date.now()) {
+    return Promise.resolve(customerAuthCache.user);
+  }
+  if (customerAuthRequest) return customerAuthRequest;
+
+  customerAuthRequest = apiFetch("/api/auth/me")
+    .then(async (response) => {
+      if (!response.ok) {
+        if (response.status === 401) preserveGuestWishlist();
+        return { username: "", isAuthenticated: false } satisfies AuthUser;
+      }
+      const data: unknown = await response.json();
+      if (isCustomerLoginResponse(data)) {
+        return {
+          username: data.user.username,
+          email: data.user.email,
+          phone: data.user.mobile,
+          profileImage: data.user.profileImage,
+          isAuthenticated: true,
+        } satisfies AuthUser;
+      }
+      return { username: "", isAuthenticated: false } satisfies AuthUser;
+    })
+    .catch(() => ({ username: "", isAuthenticated: false } satisfies AuthUser))
+    .then((user) => {
+      customerAuthCache = { expiresAt: Date.now() + 30_000, user };
+      return user;
+    })
+    .finally(() => {
+      customerAuthRequest = undefined;
+    });
+
+  return customerAuthRequest;
+}
+
+function cacheCustomerAuth(user: AuthUser) {
+  customerAuthCache = { expiresAt: Date.now() + 30_000, user };
+}
 
 function readStorage<T>(key: string, fallback: T): T {
   try {
@@ -221,30 +263,12 @@ export default function HeaderActions() {
 
   useEffect(() => {
     let active = true;
-    apiFetch("/api/auth/me")
-      .then(async (response) => {
+    void loadCustomerAuth()
+      .then((user) => {
         if (!active) return;
-        if (!response.ok) {
-          if (response.status === 401) {
-            preserveGuestWishlist();
-            const signedOut: AuthUser = { username: "", isAuthenticated: false };
-            setAuthUser(signedOut);
-            window.localStorage.removeItem("tribull-user");
-          }
-          return;
-        }
-        const data: unknown = await response.json();
-        if (active && isCustomerLoginResponse(data)) {
-          const user: AuthUser = {
-            username: data.user.username,
-            email: data.user.email,
-            phone: data.user.mobile,
-            profileImage: data.user.profileImage,
-            isAuthenticated: true,
-          };
-          setAuthUser(user);
-          window.localStorage.setItem("tribull-user", JSON.stringify(user));
-        }
+        setAuthUser(user);
+        if (user.isAuthenticated) window.localStorage.setItem("tribull-user", JSON.stringify(user));
+        else window.localStorage.removeItem("tribull-user");
       })
       .catch(() => {
         // Authentication stays signed out until the backend can confirm a session.
@@ -482,6 +506,7 @@ export default function HeaderActions() {
   }, [overlay]);
 
   const persistUser = (nextUser: AuthUser) => {
+    cacheCustomerAuth(nextUser);
     setAuthUser(nextUser);
     window.localStorage.setItem("tribull-user", JSON.stringify(nextUser));
     if (nextUser.isAuthenticated) window.dispatchEvent(new Event("tribull-customer-authenticated"));

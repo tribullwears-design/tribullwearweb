@@ -10,6 +10,10 @@ import { RouteLoadingProvider } from "./contexts/RouteLoadingContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import { apiFetch } from "./lib/api";
+import FAQsPage from "./pages/FAQsPage";
+import ContactPage from "./pages/ContactPage";
+import TrackOrderPage from "./pages/TrackOrderPage";
+import FooterInfoPage from "./pages/FooterInfoPage";
 import "./pages/admin-login.css";
 
 const NotFound = lazy(() => import("@/pages/NotFound"));
@@ -22,12 +26,8 @@ const SearchResultsPage = lazy(() => import("./pages/SearchResultsPage"));
 const ReviewPage = lazy(() => import("./pages/ReviewPage"));
 const ReviewQrPage = lazy(() => import("./pages/ReviewQrPage"));
 const AllReviewsPage = lazy(() => import("./pages/AllReviewsPage"));
-const FAQsPage = lazy(() => import("./pages/FAQsPage"));
-const ContactPage = lazy(() => import("./pages/ContactPage"));
 const CustomizePage = lazy(() => import("./pages/CustomizePage"));
 const CustomProductPage = lazy(() => import("./pages/CustomProductPage"));
-const TrackOrderPage = lazy(() => import("./pages/TrackOrderPage"));
-const FooterInfoPage = lazy(() => import("./pages/FooterInfoPage"));
 
 
 function Router() {
@@ -206,6 +206,10 @@ function App() {
 
   useLayoutEffect(() => {
     setRouteLoading(location.startsWith("/category/") || location.startsWith("/product/"));
+    if (location.startsWith("/category/") || location.startsWith("/product/")) {
+      const fallbackTimer = window.setTimeout(() => setRouteLoading(false), 1_500);
+      return () => window.clearTimeout(fallbackTimer);
+    }
   }, [location]);
 
   return (
