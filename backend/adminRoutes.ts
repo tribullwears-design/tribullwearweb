@@ -31,6 +31,7 @@ import {
 import {
   createAdminOperation,
   deleteAdminOperation,
+  AdminOperationConflictError,
   isAdminOperationModule,
   listAdminOperations,
   updateAdminOperation,
@@ -317,6 +318,7 @@ export function createAdminRouter() {
     try {
       res.status(201).json(await createAdminOperation(req.params.module, req.body));
     } catch (error) {
+      if (error instanceof AdminOperationConflictError) return res.status(409).json({ error: error.message });
       if (error instanceof AdminOperationValidationError) return res.status(400).json({ error: error.message });
       console.error("Could not create admin operation.", error);
       res.status(500).json({ error: "Unable to create record right now" });
@@ -329,6 +331,7 @@ export function createAdminRouter() {
       if (!record) return res.status(404).json({ error: "Record not found" });
       res.json(record);
     } catch (error) {
+      if (error instanceof AdminOperationConflictError) return res.status(409).json({ error: error.message });
       if (error instanceof AdminOperationValidationError) return res.status(400).json({ error: error.message });
       console.error("Could not update admin operation.", error);
       res.status(500).json({ error: "Unable to update record right now" });

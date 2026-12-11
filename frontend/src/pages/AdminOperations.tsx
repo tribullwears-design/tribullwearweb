@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { AlertTriangle, Barcode, Bell, PackageCheck, Plus, RefreshCw, Truck } from "lucide-react";
 import { apiFetch } from "../lib/api";
 
 export type OperationModule =
@@ -24,137 +24,334 @@ type OperationRecord = {
   updatedAt: string;
 };
 
-const moduleLabels: Record<OperationModule, { title: string; subtitle: string; statuses: string[]; fields: string[] }> = {
+type CatalogProduct = {
+  id: string;
+  name: string;
+  image: string;
+  price: number;
+  stock: number;
+  sizes: string[];
+  colors: string[];
+  status: "Active" | "Draft";
+};
+
+type AdminOrder = {
+  id: string;
+  customer: { name: string; email: string; phone: string };
+  items: Array<{ name: string; quantity: number; variant?: string }>;
+  total: number;
+  shipping: number;
+  payment: { method: string; status: string };
+  status: string;
+  createdAt: string;
+};
+
+type FieldDefinition = { key: string; label: string; required?: boolean; input?: "product" | "order" | "number" | "url"; options?: string[] };
+
+const moduleLabels: Record<OperationModule, { title: string; subtitle: string; statuses: string[]; fields: FieldDefinition[]; noun: string }> = {
   variants: {
     title: "Product Variants",
-    subtitle: "Manage size, color, SKU, barcode and variant availability.",
+    subtitle: "Use catalog sizes and colors to assign a SKU and barcode to each variant.",
     statuses: ["Active", "Draft", "Out of stock"],
-    fields: ["Size", "Color", "SKU", "Barcode"],
+    fields: [
+      { key: "productId", label: "Product", required: true, input: "product" },
+      { key: "sku", label: "SKU", required: true },
+      { key: "barcode", label: "Barcode" },
+    ],
+    noun: "variant",
   },
   "stock-alerts": {
     title: "Stock Alerts",
-    subtitle: "Track low-stock and out-of-stock alerts.",
-    statuses: ["Active", "Resolved", "Critical"],
-    fields: ["Product", "Current stock", "Alert threshold"],
+    subtitle: "Live alerts from the product inventory. Out of stock is 0; low stock is fewer than 10 units.",
+    statuses: [],
+    fields: [],
+    noun: "alert",
   },
   returns: {
     title: "Returns & Exchanges",
-    subtitle: "Process return requests and size exchanges.",
+    subtitle: "Log customer requests against an existing order and track their resolution.",
     statuses: ["Requested", "Approved", "Rejected", "Received", "Refunded", "Exchanged"],
-    fields: ["Order ID", "Customer", "Type", "Requested size"],
+    fields: [
+      { key: "orderId", label: "Order", required: true, input: "order" },
+      { key: "customer", label: "Customer", required: true },
+      { key: "type", label: "Request type", required: true, options: ["Return", "Size exchange"] },
+      { key: "requestedSize", label: "Requested exchange size" },
+      { key: "reason", label: "Reason", required: true },
+    ],
+    noun: "return request",
   },
   shipping: {
     title: "Shipping Management",
-    subtitle: "Manage courier assignments, tracking and shipping charges.",
+    subtitle: "View real orders and maintain courier, tracking and shipping-charge records.",
     statuses: ["Pending", "Packed", "Dispatched", "In transit", "Delivered", "Returned"],
-    fields: ["Order ID", "Courier", "Tracking ID", "Shipping charge"],
+    fields: [
+      { key: "orderId", label: "Order", required: true, input: "order" },
+      { key: "courier", label: "Courier", required: true },
+      { key: "trackingId", label: "Tracking ID", required: true },
+      { key: "shippingCharge", label: "Shipping charge (₹)", input: "number" },
+    ],
+    noun: "shipment record",
   },
   payments: {
-    title: "Payment Management",
-    subtitle: "Review payment state and process refunds.",
-    statuses: ["Pending", "Paid", "Failed", "Refund requested", "Refunded", "Partially refunded"],
-    fields: ["Order ID", "Payment ID", "Method", "Refund amount"],
+    title: "Payments & Refunds",
+    subtitle: "Payment status is read from orders. Log refund requests here; this does not issue a gateway refund.",
+    statuses: ["Refund requested", "Refund approved", "Refunded", "Rejected"],
+    fields: [
+      { key: "orderId", label: "Order", required: true, input: "order" },
+      { key: "paymentId", label: "Payment ID" },
+      { key: "method", label: "Payment method" },
+      { key: "refundAmount", label: "Refund amount (₹)", required: true, input: "number" },
+      { key: "reason", label: "Refund reason", required: true },
+    ],
+    noun: "refund request",
   },
   "abandoned-carts": {
     title: "Abandoned Carts",
-    subtitle: "Follow up with customers who left items in their cart.",
-    statuses: ["New", "Contacted", "Recovered", "Closed"],
-    fields: ["Customer", "Email", "Phone", "Cart value", "Products"],
+    subtitle: "Cart contents are currently saved only in the visitor’s browser.",
+    statuses: [],
+    fields: [],
+    noun: "cart",
   },
   seo: {
     title: "SEO Management",
-    subtitle: "Maintain product SEO titles and meta descriptions.",
+    subtitle: "Save SEO metadata against products in the catalog.",
     statuses: ["Draft", "Published", "Needs review"],
-    fields: ["Product ID", "Meta title", "Meta description", "Canonical URL"],
+    fields: [
+      { key: "productId", label: "Product", required: true, input: "product" },
+      { key: "metaTitle", label: "Meta title", required: true },
+      { key: "metaDescription", label: "Meta description", required: true },
+      { key: "canonicalUrl", label: "Canonical URL", input: "url" },
+    ],
+    noun: "SEO record",
   },
   notifications: {
     title: "Notification Management",
-    subtitle: "Manage order emails and customer notifications.",
-    statuses: ["Draft", "Scheduled", "Sent", "Failed", "Paused"],
-    fields: ["Channel", "Audience", "Template", "Send time"],
+    subtitle: "Maintain notification templates. Saving a template does not send an email or message.",
+    statuses: ["Draft", "Paused"],
+    fields: [
+      { key: "channel", label: "Channel", required: true, options: ["Email", "SMS", "WhatsApp"] },
+      { key: "audience", label: "Audience", required: true },
+      { key: "template", label: "Template", required: true },
+      { key: "sendTime", label: "Trigger / send timing" },
+    ],
+    noun: "notification template",
   },
 };
+
+function getErrorMessage(payload: unknown, fallback: string) {
+  return payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+    ? payload.error
+    : fallback;
+}
+
+function formatCurrency(value: number) {
+  return `₹${value.toLocaleString("en-IN")}`;
+}
+
+function getRecordTitle(module: OperationModule, metadata: Record<string, string | number | boolean>) {
+  switch (module) {
+    case "variants": return `${metadata.productName || metadata.productId} · ${metadata.size} / ${metadata.color}`;
+    case "returns": return `Return · ${metadata.orderId}`;
+    case "shipping": return `Shipment · ${metadata.orderId}`;
+    case "payments": return `Refund · ${metadata.orderId}`;
+    case "seo": return `SEO · ${metadata.productName || metadata.productId}`;
+    case "notifications": return String(metadata.template || "Notification");
+    default: return "Record";
+  }
+}
 
 export default function AdminOperations({ module, canEdit }: { module: OperationModule; canEdit: boolean }) {
   const config = moduleLabels[module];
   const [records, setRecords] = useState<OperationRecord[]>([]);
+  const [products, setProducts] = useState<CatalogProduct[]>([]);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<OperationRecord | null>(null);
-  const [form, setForm] = useState({ title: "", reference: "", status: config.statuses[0], details: "", metadata: {} as Record<string, string | number | boolean> });
-  const [metadata, setMetadata] = useState<Record<string, string>>(() =>
-    Object.fromEntries(config.fields.map((field) => [field, ""])),
-  );
+  const [status, setStatus] = useState(config.statuses[0] || "");
+  const [details, setDetails] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
 
-  useEffect(() => {
+  const resetForm = () => {
     setEditing(null);
-    setForm({ title: "", reference: "", status: moduleLabels[module].statuses[0], details: "", metadata: {} });
-    setMetadata(Object.fromEntries(moduleLabels[module].fields.map((field) => [field, ""])));
-  }, [module]);
+    setStatus(moduleLabels[module].statuses[0] || "");
+    setDetails("");
+    setValues({});
+    setFormOpen(false);
+  };
 
   const load = async () => {
     setLoading(true);
     setError("");
     try {
-      const response = await apiFetch(`/api/admin/operations/${module}`, { cache: "no-store" });
-      const payload = await response.json().catch(() => undefined) as OperationRecord[] | { error?: string } | undefined;
-      if (!response.ok) throw new Error(!Array.isArray(payload) ? payload?.error || "Unable to load records." : "Unable to load records.");
-      setRecords(Array.isArray(payload) ? payload : []);
+      const requests: Promise<Response>[] = [];
+      if (module !== "abandoned-carts" && module !== "stock-alerts") {
+        requests.push(apiFetch(`/api/admin/operations/${module}`, { cache: "no-store" }));
+      }
+      if (["variants", "stock-alerts", "seo"].includes(module)) {
+        requests.push(apiFetch("/api/admin/products", { cache: "no-store" }));
+      }
+      if (["returns", "shipping", "payments"].includes(module)) {
+        requests.push(apiFetch("/api/orders", { cache: "no-store" }));
+      }
+      const responses = await Promise.all(requests);
+      const payloads = await Promise.all(responses.map(async (response) => ({
+        response,
+        payload: await response.json().catch(() => undefined) as unknown,
+      })));
+      const failed = payloads.find(({ response }) => !response.ok);
+      if (failed) throw new Error(getErrorMessage(failed.payload, "Unable to load admin data."));
+
+      let index = 0;
+      if (module !== "abandoned-carts" && module !== "stock-alerts") {
+        setRecords(payloads[index].payload as OperationRecord[]);
+        index += 1;
+      } else {
+        setRecords([]);
+      }
+      if (["variants", "stock-alerts", "seo"].includes(module)) {
+        setProducts(payloads[index].payload as CatalogProduct[]);
+        index += 1;
+      } else {
+        setProducts([]);
+      }
+      if (["returns", "shipping", "payments"].includes(module)) {
+        setOrders(payloads[index].payload as AdminOrder[]);
+      } else {
+        setOrders([]);
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load records.");
+      setError(cause instanceof Error ? cause.message : "Unable to load admin data.");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { void load(); }, [module]);
+  useEffect(() => {
+    resetForm();
+    void load();
+  }, [module]);
 
-  const openCreate = () => {
+  const variantRecords = useMemo(() => new Map(
+    records.map((record) => [`${record.reference}|${record.metadata.size}|${record.metadata.color}`, record]),
+  ), [records]);
+  const lowStockProducts = products.filter((product) => product.status === "Active" && product.stock < 10);
+  const selectedOrder = orders.find((order) => order.id === values.orderId);
+  const selectedProduct = products.find((product) => product.id === values.productId);
+  const orderOptions = orders.filter((order) => (
+    module !== "shipping" || !["Delivered", "Cancelled"].includes(order.status)
+  ));
+
+  const startCreate = () => {
     setEditing(null);
-    setForm({ title: "", reference: "", status: config.statuses[0], details: "", metadata: {} });
-    setMetadata(Object.fromEntries(config.fields.map((field) => [field, ""])));
+    setStatus(config.statuses[0] || "");
+    setDetails("");
+    setValues({});
+    setFormOpen(true);
   };
 
-  const openEdit = (record: OperationRecord) => {
+  const startEdit = (record: OperationRecord) => {
     setEditing(record);
-    setForm({ title: record.title, reference: record.reference, status: record.status, details: record.details, metadata: record.metadata || {} });
-    setMetadata(Object.fromEntries(config.fields.map((field) => [field, String(record.metadata?.[field] ?? "")])));
+    setStatus(record.status);
+    setDetails(record.details);
+    setValues(Object.fromEntries(Object.entries(record.metadata || {}).map(([key, value]) => [key, String(value)])));
+    setFormOpen(true);
   };
 
-  const save = async (event: FormEvent) => {
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canEdit) return;
     setSaving(true);
     setError("");
     try {
-      const normalizedMetadata: Record<string, string | number | boolean> = {};
-      for (const [key, value] of Object.entries(metadata)) {
-        if (value.trim()) normalizedMetadata[key] = value.trim();
+      const metadata: Record<string, string | number | boolean> = {};
+      for (const field of config.fields) {
+        const value = values[field.key]?.trim() || "";
+        if (field.input === "number" && value) {
+          const number = Number(value);
+          if (!Number.isFinite(number) || number < 0) throw new Error(`${field.label} must be a non-negative number.`);
+          metadata[field.key] = number;
+        } else if (value) {
+          metadata[field.key] = value;
+        }
       }
+      if (selectedOrder && values.orderId) metadata.customerName = selectedOrder.customer.name;
+      if (selectedProduct && values.productId) metadata.productName = selectedProduct.name;
+      const title = getRecordTitle(module, metadata);
+      const reference = String(metadata.orderId || metadata.productId || "");
       const response = await apiFetch(`/api/admin/operations/${module}${editing ? `/${encodeURIComponent(editing.id)}` : ""}`, {
         method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, metadata: normalizedMetadata }),
+        body: JSON.stringify({ title, reference, status, details, metadata }),
       });
-      const payload = await response.json().catch(() => undefined) as { error?: string } | undefined;
-      if (!response.ok) throw new Error(payload?.error || "Unable to save record.");
-      openCreate();
+      const payload = await response.json().catch(() => undefined);
+      if (!response.ok) throw new Error(getErrorMessage(payload, `Unable to save ${config.noun}.`));
+      resetForm();
       await load();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save record.");
+      setError(cause instanceof Error ? cause.message : `Unable to save ${config.noun}.`);
     } finally {
       setSaving(false);
     }
   };
 
-  const remove = async (record: OperationRecord) => {
+  const changeRecordStatus = async (record: OperationRecord, nextStatus: string) => {
+    if (!canEdit) return;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await apiFetch(`/api/admin/operations/${module}/${encodeURIComponent(record.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...record, status: nextStatus }),
+      });
+      const payload = await response.json().catch(() => undefined);
+      if (!response.ok) throw new Error(getErrorMessage(payload, "Unable to update status."));
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to update status.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const adjustStock = async (product: CatalogProduct) => {
+    if (!canEdit) return;
+    const raw = window.prompt(`Add units to ${product.name} (current stock: ${product.stock})`, "10");
+    if (raw === null) return;
+    const adjustment = Number(raw);
+    if (!Number.isSafeInteger(adjustment) || adjustment <= 0) {
+      setError("Enter a positive whole number of units to restock.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const response = await apiFetch(`/api/products/${encodeURIComponent(product.id)}/inventory`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ adjustment }),
+      });
+      const payload = await response.json().catch(() => undefined);
+      if (!response.ok) throw new Error(getErrorMessage(payload, "Unable to update inventory."));
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to update inventory.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteRecord = async (record: OperationRecord) => {
     if (!canEdit || !window.confirm(`Delete "${record.title}"?`)) return;
     setSaving(true);
     setError("");
     try {
       const response = await apiFetch(`/api/admin/operations/${module}/${encodeURIComponent(record.id)}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("Unable to delete record.");
+      const payload = await response.json().catch(() => undefined);
+      if (!response.ok) throw new Error(getErrorMessage(payload, "Unable to delete record."));
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete record.");
@@ -162,6 +359,245 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
       setSaving(false);
     }
   };
+
+  const renderForm = () => (
+    <form className="admin-operation-form" onSubmit={(event) => void save(event)}>
+      {config.fields.map((field) => (
+        <label key={field.key}>
+          {field.label}
+          {field.input === "product" ? (
+            <select required={field.required} value={values[field.key] || ""} onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value, size: "", color: "" }))}>
+              <option value="">Select a product</option>
+              {products.map((product) => <option value={product.id} key={product.id}>{product.name}</option>)}
+            </select>
+          ) : field.input === "order" ? (
+            <select required={field.required} value={values[field.key] || ""} onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}>
+              <option value="">Select an order</option>
+              {orderOptions.map((order) => <option value={order.id} key={order.id}>{order.id} · {order.customer.name} · {formatCurrency(order.total)}</option>)}
+            </select>
+          ) : field.options ? (
+            <select required={field.required} value={values[field.key] || ""} onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}>
+              <option value="">Select {field.label.toLowerCase()}</option>
+              {field.options.map((option) => <option key={option}>{option}</option>)}
+            </select>
+          ) : (
+            <input
+              type={field.input === "number" ? "number" : field.input === "url" ? "url" : "text"}
+              min={field.input === "number" ? "0" : undefined}
+              maxLength={field.key === "metaTitle" ? 70 : field.key === "metaDescription" ? 180 : undefined}
+              required={field.required}
+              value={values[field.key] || ""}
+              onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}
+            />
+          )}
+        </label>
+      ))}
+      {module === "variants" && selectedProduct && (
+        <>
+          <label>Available size<select required value={values.size || ""} onChange={(event) => setValues((current) => ({ ...current, size: event.target.value }))}><option value="">Select size</option>{selectedProduct.sizes.map((size) => <option key={size}>{size}</option>)}</select></label>
+          <label>Available color<select required value={values.color || ""} onChange={(event) => setValues((current) => ({ ...current, color: event.target.value }))}><option value="">Select color</option>{selectedProduct.colors.map((color) => <option key={color}>{color}</option>)}</select></label>
+        </>
+      )}
+      {module === "variants" && (
+        <label>Variant state<select value={status} onChange={(event) => setStatus(event.target.value)}>{config.statuses.map((item) => <option key={item}>{item}</option>)}</select></label>
+      )}
+      {module !== "variants" && (
+        <label>Status<select value={status} onChange={(event) => setStatus(event.target.value)}>{config.statuses.map((item) => <option key={item}>{item}</option>)}</select></label>
+      )}
+      {module === "returns" && (
+        <label className="admin-operation-form__details">Staff notes<textarea rows={3} value={details} onChange={(event) => setDetails(event.target.value)} /></label>
+      )}
+      {module === "notifications" && (
+        <label className="admin-operation-form__details">Template content<textarea rows={5} required value={details} onChange={(event) => setDetails(event.target.value)} placeholder="Write the message template. Use {customerName} or {orderId} for placeholders." /></label>
+      )}
+      {module === "seo" && (
+        <label className="admin-operation-form__details">Internal notes<textarea rows={2} value={details} onChange={(event) => setDetails(event.target.value)} /></label>
+      )}
+      {module === "shipping" && (
+        <label className="admin-operation-form__details">Shipping notes<textarea rows={2} value={details} onChange={(event) => setDetails(event.target.value)} /></label>
+      )}
+      {module === "payments" && (
+        <label className="admin-operation-form__details">Internal refund notes<textarea rows={2} value={details} onChange={(event) => setDetails(event.target.value)} /></label>
+      )}
+      <div className="admin-operation-form__actions">
+        <button type="submit" className="admin-primary-button" disabled={saving}>{saving ? "Saving..." : editing ? "Save changes" : `Save ${config.noun}`}</button>
+        <button type="button" className="admin-secondary-button" onClick={resetForm} disabled={saving}>Cancel</button>
+      </div>
+    </form>
+  );
+
+  const renderRecordActions = (record: OperationRecord) => canEdit && (
+    <div className="admin-operation-record__actions">
+      {module !== "variants" && module !== "seo" && module !== "notifications" && (
+        <select aria-label={`Update status for ${record.title}`} value={record.status} disabled={saving} onChange={(event) => void changeRecordStatus(record, event.target.value)}>
+          {config.statuses.map((item) => <option key={item}>{item}</option>)}
+        </select>
+      )}
+      <button type="button" className="admin-small-button" onClick={() => startEdit(record)}>Edit</button>
+      <button type="button" className="admin-small-button" disabled={saving} onClick={() => void deleteRecord(record)}>Delete</button>
+    </div>
+  );
+
+  const renderRecordList = () => records.length ? (
+    <div className="admin-operation-list">
+      {records.map((record) => (
+        <article className="admin-operation-record" key={record.id}>
+          <div className="admin-operation-record__heading">
+            <div><strong>{record.title}</strong>{record.reference && <span>{record.reference}</span>}</div>
+            <span className={`admin-status admin-status--${record.status.toLowerCase().replaceAll(" ", "-")}`}>{record.status}</span>
+          </div>
+          {module === "variants" && (
+            <div className="admin-operation-variant-codes">
+              <span><Barcode size={14} /> SKU <strong>{String(record.metadata.sku || "—")}</strong></span>
+              <span>Barcode <strong>{String(record.metadata.barcode || "—")}</strong></span>
+            </div>
+          )}
+          {module === "shipping" && (
+            <div className="admin-operation-variant-codes">
+              <span><Truck size={14} /> {String(record.metadata.courier || "Courier not set")}</span>
+              <span>Tracking <strong>{String(record.metadata.trackingId || "—")}</strong></span>
+              <span>Charge <strong>{formatCurrency(Number(record.metadata.shippingCharge || 0))}</strong></span>
+            </div>
+          )}
+          {module === "payments" && (
+            <div className="admin-operation-variant-codes">
+              <span>Refund amount <strong>{formatCurrency(Number(record.metadata.refundAmount || 0))}</strong></span>
+              {record.metadata.paymentId && <span>Payment ID <strong>{String(record.metadata.paymentId)}</strong></span>}
+            </div>
+          )}
+          {module === "seo" && (
+            <div className="admin-operation-seo">
+              <strong>{String(record.metadata.metaTitle || "")}</strong>
+              <p>{String(record.metadata.metaDescription || "")}</p>
+              {record.metadata.canonicalUrl && <a href={String(record.metadata.canonicalUrl)} target="_blank" rel="noreferrer">{String(record.metadata.canonicalUrl)}</a>}
+            </div>
+          )}
+          {module === "notifications" && record.details && <p className="admin-operation-message-preview">{record.details}</p>}
+          {module === "returns" && (
+            <div className="admin-operation-variant-codes">
+              <span>{String(record.metadata.customerName || record.metadata.customer || "")}</span>
+              <span>{String(record.metadata.type || "Return")} {record.metadata.requestedSize ? `· Exchange to ${record.metadata.requestedSize}` : ""}</span>
+              <span>{String(record.metadata.reason || "")}</span>
+            </div>
+          )}
+          {record.details && !["notifications", "seo", "returns"].includes(module) && <p>{record.details}</p>}
+          <div className="admin-operation-record__footer">
+            <time dateTime={record.updatedAt}>Updated {new Date(record.updatedAt).toLocaleString("en-IN")}</time>
+            {renderRecordActions(record)}
+          </div>
+        </article>
+      ))}
+    </div>
+  ) : (
+    <div className="admin-empty-state"><strong>No {config.noun}s yet.</strong><span>Add one to start tracking {config.title.toLowerCase()}.</span></div>
+  );
+
+  const renderModuleContent = () => {
+    if (module === "stock-alerts") {
+      return (
+        <>
+          <div className="admin-stock-alert-summary">
+            <div><AlertTriangle size={17} /><strong>{lowStockProducts.filter((product) => product.stock > 0).length}</strong><span>Low stock</span></div>
+            <div><PackageCheck size={17} /><strong>{lowStockProducts.filter((product) => product.stock === 0).length}</strong><span>Out of stock</span></div>
+          </div>
+          {products.length === 0 ? <div className="admin-empty-state"><strong>No catalog products found.</strong><span>Add products before monitoring stock.</span></div> : lowStockProducts.length ? (
+            <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Product</th><th>SKU</th><th>Available</th><th>Alert</th><th>Action</th></tr></thead><tbody>
+              {lowStockProducts.map((product) => <tr key={product.id}><td><div className="admin-product-name"><img className="admin-real-product-thumb" src={product.image} alt="" /><strong>{product.name}</strong></div></td><td>{product.id}</td><td>{product.stock}</td><td><span className={`admin-status ${product.stock === 0 ? "admin-status--out-of-stock" : "admin-status--low-stock"}`}>{product.stock === 0 ? "Out of stock" : "Low stock"}</span></td><td>{canEdit && <button className="admin-small-button" type="button" disabled={saving} onClick={() => void adjustStock(product)}>Restock</button>}</td></tr>)}
+            </tbody></table></div>
+          ) : <div className="admin-empty-state"><strong>Inventory is healthy.</strong><span>All active products have at least 10 units.</span></div>}
+        </>
+      );
+    }
+
+    if (module === "variants") {
+      const existing = records;
+      return (
+        <>
+          <div className="admin-data-caption">Variant combinations use the product’s saved sizes and colors. SKU/barcode values are stored per product, size and color.</div>
+          {products.length === 0 ? <div className="admin-empty-state"><strong>No products found.</strong><span>Create products with sizes and colors to manage their variants.</span></div> : (
+            <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Product</th><th>Size</th><th>Color</th><th>SKU</th><th>Barcode</th><th>State</th></tr></thead><tbody>
+              {products.flatMap((product) => product.sizes.flatMap((size) => product.colors.map((color) => {
+                const record = variantRecords.get(`${product.id}|${size}|${color}`);
+                return <tr key={`${product.id}-${size}-${color}`}><td>{product.name}</td><td>{size}</td><td>{color}</td><td>{String(record?.metadata.sku || "Not set")}</td><td>{String(record?.metadata.barcode || "Not set")}</td><td>{record ? <span className="admin-status admin-status--active">{record.status}</span> : <span className="admin-status admin-status--pending">Needs SKU</span>}</td></tr>;
+              })))}
+            </tbody></table></div>
+          )}
+          {existing.length > 0 && <div className="admin-operation-record-list">{existing.map((record) => <div key={record.id}><span>{record.title}</span>{renderRecordActions(record)}</div>)}</div>}
+        </>
+      );
+    }
+
+    if (module === "shipping") {
+      return (
+        <>
+          <h3 className="admin-operation-subheading">Recent orders</h3>
+          {orders.length ? <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Order</th><th>Customer</th><th>Placed</th><th>Order status</th><th>Shipping charge</th></tr></thead><tbody>
+            {orders.slice(0, 25).map((order) => <tr key={order.id}><td><strong className="admin-order-id">{order.id}</strong></td><td>{order.customer.name}</td><td>{new Date(order.createdAt).toLocaleDateString("en-IN")}</td><td><span className={`admin-status admin-status--${order.status.toLowerCase()}`}>{order.status}</span></td><td>{formatCurrency(order.shipping)}</td></tr>)}
+          </tbody></table></div> : <div className="admin-empty-state"><strong>No orders available.</strong><span>Shipment records can be added after an order is placed.</span></div>}
+          <h3 className="admin-operation-subheading">Courier & tracking records</h3>
+          {renderRecordList()}
+        </>
+      );
+    }
+
+    if (module === "payments") {
+      return (
+        <>
+          <div className="admin-operation-notice">Refund requests are only recorded here. A refund is not sent to Razorpay or another payment provider from this screen.</div>
+          <h3 className="admin-operation-subheading">Order payment status</h3>
+          {orders.length ? <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Order</th><th>Customer</th><th>Payment method</th><th>Payment status</th><th>Total</th></tr></thead><tbody>
+            {orders.slice(0, 25).map((order) => <tr key={order.id}><td><strong className="admin-order-id">{order.id}</strong></td><td>{order.customer.name}</td><td>{order.payment.method}</td><td>{order.payment.status}</td><td>{formatCurrency(order.total)}</td></tr>)}
+          </tbody></table></div> : <div className="admin-empty-state"><strong>No payments available.</strong><span>Payment information appears after customers place orders.</span></div>}
+          <h3 className="admin-operation-subheading">Refund request log</h3>
+          {renderRecordList()}
+        </>
+      );
+    }
+
+    if (module === "returns") {
+      return (
+        <>
+          <div className="admin-operation-notice">Track return and exchange requests here. This log does not automatically change an order’s payment or inventory.</div>
+          {renderRecordList()}
+        </>
+      );
+    }
+
+    if (module === "seo") {
+      return (
+        <>
+          <div className="admin-operation-notice">SEO fields are saved in this admin module and linked to product IDs; storefront meta tags are not yet wired to these records.</div>
+          <h3 className="admin-operation-subheading">Product catalog</h3>
+          {products.length ? <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Product</th><th>Catalog status</th><th>SEO metadata</th><th>Meta title</th></tr></thead><tbody>
+            {products.map((product) => {
+              const record = records.find((item) => item.reference === product.id);
+              return <tr key={product.id}><td>{product.name}</td><td>{product.status}</td><td>{record ? record.status : "Not configured"}</td><td>{String(record?.metadata.metaTitle || "—")}</td></tr>;
+            })}
+          </tbody></table></div> : <div className="admin-empty-state"><strong>No products found.</strong><span>SEO metadata can be added after a product exists.</span></div>}
+          {records.length > 0 && <><h3 className="admin-operation-subheading">Saved metadata</h3>{renderRecordList()}</>}
+        </>
+      );
+    }
+
+    if (module === "notifications") {
+      return (
+        <>
+          <div className="admin-operation-notice"><Bell size={15} />Templates are stored for management only. Automated email/SMS delivery is not connected yet.</div>
+          {renderRecordList()}
+        </>
+      );
+    }
+
+    return (
+      <div className="admin-operation-notice admin-operation-notice--warning">
+        <AlertTriangle size={18} />
+        <div><strong>Abandoned-cart data is not available yet.</strong><p>The storefront currently keeps carts in each visitor’s browser storage. The server cannot identify carts left behind, so this page will not show invented customer records. A consent-aware cart sync and abandonment tracking flow is needed before this section can work.</p></div>
+      </div>
+    );
+  };
+
+  const showAddButton = canEdit && config.fields.length > 0;
+  const actionLabel = module === "variants" ? "Add SKU / barcode" : module === "shipping" ? "Add tracking" : module === "payments" ? "Log refund request" : module === "notifications" ? "New template" : `New ${config.noun}`;
 
   return (
     <section className="admin-panel admin-workspace-panel">
@@ -171,48 +607,17 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
           <p className="admin-data-caption">{config.subtitle}</p>
         </div>
         <div className="admin-operation-actions">
-          <button type="button" className="admin-secondary-button" onClick={() => void load()}><RefreshCw size={14} />Refresh</button>
-          {canEdit && <button type="button" className="admin-primary-button" onClick={openCreate}><Plus size={14} />Add record</button>}
+          <button type="button" className="admin-secondary-button" onClick={() => void load()} disabled={loading}><RefreshCw size={14} />Refresh</button>
+          {showAddButton && !formOpen && <button type="button" className="admin-primary-button" onClick={startCreate}><Plus size={14} />{actionLabel}</button>}
         </div>
       </div>
-
       {error && <p className="admin-image-error" role="alert">{error}</p>}
-      {canEdit && (
-        <form className="admin-operation-form" onSubmit={save}>
-          <label>Title<input required value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} placeholder={config.title} /></label>
-          <label>Reference<input value={form.reference} onChange={(event) => setForm((current) => ({ ...current, reference: event.target.value }))} placeholder="Order ID / Customer / Product" /></label>
-          <label>Status<select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}>{config.statuses.map((status) => <option key={status}>{status}</option>)}</select></label>
-          {config.fields.map((field) => (
-            <label key={field}>{field}<input value={metadata[field] || ""} onChange={(event) => setMetadata((current) => ({ ...current, [field]: event.target.value }))} /></label>
-          ))}
-          <label className="admin-operation-form__details">Details<textarea rows={3} value={form.details} onChange={(event) => setForm((current) => ({ ...current, details: event.target.value }))} /></label>
-          <div className="admin-operation-form__actions">
-            <button type="submit" className="admin-primary-button" disabled={saving}>{saving ? "Saving..." : editing ? "Save changes" : "Create record"}</button>
-            {editing && <button type="button" className="admin-secondary-button" onClick={openCreate}>Cancel</button>}
-          </div>
-        </form>
+      {loading ? <p role="status">Loading {config.title.toLowerCase()}...</p> : (
+        <>
+          {formOpen && canEdit && renderForm()}
+          {renderModuleContent()}
+        </>
       )}
-
-      {loading ? <p>Loading records...</p> : records.length ? (
-        <div className="admin-operation-list">
-          {records.map((record) => (
-            <article className="admin-operation-record" key={record.id}>
-              <div className="admin-operation-record__heading">
-                <div><strong>{record.title}</strong>{record.reference && <span>{record.reference}</span>}</div>
-                <span className={`admin-status admin-status--${record.status.toLowerCase().replaceAll(" ", "-")}`}>{record.status}</span>
-              </div>
-              {record.details && <p>{record.details}</p>}
-              {Object.keys(record.metadata || {}).length > 0 && (
-                <dl>{Object.entries(record.metadata).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}</dl>
-              )}
-              <div className="admin-operation-record__footer">
-                <time dateTime={record.updatedAt}>Updated {new Date(record.updatedAt).toLocaleString("en-IN")}</time>
-                {canEdit && <div><button type="button" className="admin-small-button" onClick={() => openEdit(record)}>Edit</button><button type="button" className="admin-small-button" disabled={saving} onClick={() => void remove(record)}><Trash2 size={12} />Delete</button></div>}
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : <div className="admin-empty-state"><strong>No records yet.</strong><span>Create the first {config.title.toLowerCase()} record.</span></div>}
     </section>
   );
 }
