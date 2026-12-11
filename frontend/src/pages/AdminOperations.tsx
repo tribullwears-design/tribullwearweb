@@ -32,6 +32,16 @@ type TrackedCart = {
   lastActivityAt: string;
 };
 
+type OrderNotification = {
+  id: string;
+  orderId: string;
+  customerName: string;
+  total: number;
+  paymentMethod: string;
+  createdAt: string;
+  isRead: boolean;
+};
+
 type CatalogProduct = {
   id: string;
   name: string;
@@ -134,15 +144,10 @@ const moduleLabels: Record<OperationModule, { title: string; subtitle: string; s
   },
   notifications: {
     title: "Notification Management",
-    subtitle: "Maintain notification templates. Saving a template does not send an email or message.",
-    statuses: ["Draft", "Paused"],
-    fields: [
-      { key: "channel", label: "Channel", required: true, options: ["Email", "SMS", "WhatsApp"] },
-      { key: "audience", label: "Audience", required: true },
-      { key: "template", label: "Template", required: true },
-      { key: "sendTime", label: "Trigger / send timing" },
-    ],
-    noun: "notification template",
+    subtitle: "New paid orders appear here as in-app admin alerts.",
+    statuses: [],
+    fields: [],
+    noun: "order notification",
   },
 };
 
@@ -174,6 +179,8 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [abandonedCarts, setAbandonedCarts] = useState<TrackedCart[]>([]);
+  const [orderNotifications, setOrderNotifications] = useState<OrderNotification[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -191,12 +198,14 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
     setFormOpen(false);
   };
 
-  const load = async () => {
-    setLoading(true);
+  const load = async (quiet = false) => {
+    if (!quiet) setLoading(true);
     setError("");
     try {
       const requests: Promise<Response>[] = [];
-      if (module === "abandoned-carts") {
+      if (module === "notifications") {
+        requests.push(apiFetch("/api/admin/order-notifications", { cache: "no-store" }));
+      } else if (module === "abandoned-carts") {
         requests.push(apiFetch("/api/admin/abandoned-carts", { cache: "no-store" }));
       } else if (module !== "stock-alerts") {
         requests.push(apiFetch(`/api/admin/operations/${module}`, { cache: "no-store" }));
@@ -215,6 +224,17 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
       })));
       const failed = payloads.find(({ response }) => !response.ok);
       if (failed) throw new Error(getErrorMessage(failed.payload, "Unable to load admin data."));
+
+      if (module === "notifications") {
+        const data = payloads[0].payload as { notifications: OrderNotification[]; unreadCount: number };
+        setOrderNotifications(data.notifications);
+        setUnreadNotificationCount(data.unreadCount);
+        setRecords([]);
+        setProducts([]);
+        setOrders([]);
+        setAbandonedCarts([]);
+        return;
+      }
 
       if (module === "abandoned-carts") {
         setAbandonedCarts(payloads[0].payload as TrackedCart[]);
@@ -243,16 +263,21 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
         setOrders([]);
       }
       setAbandonedCarts([]);
+      setOrderNotifications([]);
+      setUnreadNotificationCount(0);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load admin data.");
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   };
 
   useEffect(() => {
     resetForm();
     void load();
+    if (module !== "notifications") return;
+    const timer = window.setInterval(() => void load(true), 15_000);
+    return () => window.clearInterval(timer);
   }, [module]);
 
   const variantRecords = useMemo(() => new Map(
@@ -376,6 +401,24 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete record.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const markNotificationRead = async (id?: string) => {
+    setSaving(true);
+    setError("");
+    try {
+      const endpoint = id
+        ? `/api/admin/order-notifications/${encodeURIComponent(id)}/read`
+        : "/api/admin/order-notifications/read-all";
+      const response = await apiFetch(endpoint, { method: "POST" });
+      const payload = await response.json().catch(() => undefined);
+      if (!response.ok) throw new Error(getErrorMessage(payload, "Unable to mark notifications as read."));
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to mark notifications as read.");
     } finally {
       setSaving(false);
     }
@@ -603,8 +646,29 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
     if (module === "notifications") {
       return (
         <>
-          <div className="admin-operation-notice"><Bell size={15} />Templates are stored for management only. Automated email/SMS delivery is not connected yet.</div>
-          {renderRecordList()}
+          <div className="admin-operation-notice"><Bell size={15} />Only successfully paid orders create in-app alerts. Notifications appear here and in the dashboard bell.</div>
+          <div className="admin-notification-summary">
+            <strong>{unreadNotificationCount}</strong><span>unread order alerts</span>
+            {unreadNotificationCount > 0 && <button className="admin-secondary-button" type="button" disabled={saving} onClick={() => void markNotificationRead()}>Mark all read</button>}
+          </div>
+          {orderNotifications.length ? (
+            <div className="admin-operation-list">
+              {orderNotifications.map((notification) => (
+                <article className={`admin-operation-record${notification.isRead ? "" : " admin-operation-record--unread"}`} key={notification.id}>
+                  <div className="admin-operation-record__heading">
+                    <div><strong>Paid order · {notification.orderId}</strong><span>{notification.customerName} · {new Date(notification.createdAt).toLocaleString("en-IN")}</span></div>
+                    <strong>{formatCurrency(notification.total)}</strong>
+                  </div>
+                  <div className="admin-operation-record__footer">
+                    <span>{notification.paymentMethod} · {notification.isRead ? "Read" : "Unread"}</span>
+                    <div className="admin-operation-record__actions">
+                      {!notification.isRead && <button type="button" className="admin-small-button" disabled={saving} onClick={() => void markNotificationRead(notification.id)}>Mark read</button>}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : <div className="admin-empty-state"><strong>No paid order notifications yet.</strong><span>New alerts will appear here after a customer’s payment is confirmed.</span></div>}
         </>
       );
     }
@@ -651,7 +715,7 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
   };
 
   const showAddButton = canEdit && config.fields.length > 0;
-  const actionLabel = module === "variants" ? "Add SKU / barcode" : module === "shipping" ? "Add tracking" : module === "payments" ? "Log refund request" : module === "notifications" ? "New template" : `New ${config.noun}`;
+  const actionLabel = module === "variants" ? "Add SKU / barcode" : module === "shipping" ? "Add tracking" : module === "payments" ? "Log refund request" : `New ${config.noun}`;
 
   return (
     <section className="admin-panel admin-workspace-panel">

@@ -168,7 +168,8 @@ function permissionSectionForScreen(screen: string): AdminPermissionSection {
   if (screen.startsWith("orders") || ["returns", "shipping", "payments", "abandoned-carts"].includes(screen)) return "orders";
   if (["customers", "customer-details"].includes(screen)) return "customers";
   if (["discounts", "coupons", "promotions"].includes(screen)) return "marketing";
-  if (["collections", "featured", "reviews", "seo", "notifications", "social-media", "moving-navbar"].includes(screen)) return "content";
+  if (screen === "notifications") return "orders";
+  if (["collections", "featured", "reviews", "seo", "social-media", "moving-navbar"].includes(screen)) return "content";
   if (["analytics", "sales-reports", "product-reports"].includes(screen)) return "analytics";
   if (screen === "admin-users") return "adminUsers";
   if (screen === "general-settings") return "settings";
@@ -1563,6 +1564,8 @@ export default function AdminDashboard({ initialScreen = "dashboard", productId 
   const [currentAdminEmail, setCurrentAdminEmail] = useState("");
   const [identityLoading, setIdentityLoading] = useState(true);
   const [identityError, setIdentityError] = useState("");
+  const [unreadOrderNotificationCount, setUnreadOrderNotificationCount] = useState(0);
+  const [orderNotificationLoadError, setOrderNotificationLoadError] = useState("");
   const [, setLocation] = useLocation();
   useEffect(() => {
     let active = true;
@@ -1591,6 +1594,7 @@ export default function AdminDashboard({ initialScreen = "dashboard", productId 
       setCurrentAdmin(null);
       setCurrentAdminName("");
       setCurrentAdminEmail("");
+      setUnreadOrderNotificationCount(0);
       setLocation("/admin26");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to sign out right now.");
@@ -1601,6 +1605,35 @@ export default function AdminDashboard({ initialScreen = "dashboard", productId 
   };
   const canView = (section: AdminPermissionSection) => Boolean(currentAdmin && hasAdminPermission(currentAdmin.permissions, section, "view"));
   const canEdit = (section: AdminPermissionSection) => Boolean(currentAdmin && hasAdminPermission(currentAdmin.permissions, section, "edit"));
+  useEffect(() => {
+    if (!currentAdmin || !hasAdminPermission(currentAdmin.permissions, "orders", "view")) {
+      setUnreadOrderNotificationCount(0);
+      setOrderNotificationLoadError("");
+      return;
+    }
+    let active = true;
+    const refreshNotificationCount = async () => {
+      try {
+        const response = await apiFetch("/api/admin/order-notifications", { cache: "no-store" });
+        const payload = await response.json().catch(() => undefined) as { unreadCount?: number; error?: string } | undefined;
+        if (!response.ok || typeof payload?.unreadCount !== "number") {
+          throw new Error(payload?.error || "Unable to load order notifications.");
+        }
+        if (active) {
+          setUnreadOrderNotificationCount(payload.unreadCount);
+          setOrderNotificationLoadError("");
+        }
+      } catch (error) {
+        if (active) setOrderNotificationLoadError(error instanceof Error ? error.message : "Unable to load order notifications.");
+      }
+    };
+    void refreshNotificationCount();
+    const timer = window.setInterval(() => void refreshNotificationCount(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [currentAdmin?.id, currentAdmin?.permissions.orders.view]);
   const canManageAdmins = currentAdmin?.role === "Super Admin" || (canEdit("settings") && canEdit("adminUsers"));
   const grantableRoles = adminRoleTitles.filter((role) => currentAdmin?.role === "Super Admin"
     || (role !== "Super Admin" && canEdit("settings") && canEdit("adminUsers") && adminPermissionSections.every((section) =>
@@ -2994,7 +3027,7 @@ export default function AdminDashboard({ initialScreen = "dashboard", productId 
     </aside>
     {mobileOpen && <button className="admin-drawer-overlay" type="button" aria-label="Close menu" onClick={() => setMobileOpen(false)} />}
     <div className="admin-main-wrap">
-      <header className="admin-topbar"><button className="admin-icon-button admin-mobile-menu" type="button" aria-label="Open menu" onClick={() => setMobileOpen(true)}><Menu size={21} /></button><div className="admin-topbar-context"><span>{currentAdmin.role}</span><ChevronRight size={14} /><strong>{activeNav?.label || "Dashboard"}</strong></div><label className="admin-search"><Search size={17} /><input aria-label="Search dashboard" placeholder="Search orders and products..." value={adminSearch} onChange={(event) => { setAdminSearch(event.target.value); setProductPage(1); setOrderPage(1); }} /><kbd>⌘ K</kbd></label><div className="admin-topbar-actions"><button className="admin-icon-button admin-notification-button" type="button" aria-label="Notifications"><Bell size={19} /><i /></button><div className="admin-profile-wrap"><button className="admin-profile-button" type="button" onClick={() => setProfileOpen(!profileOpen)}><span className="admin-avatar">{currentAdminName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span><span className="admin-profile-name">{currentAdminName}</span><ChevronDown size={15} /></button>{profileOpen && <div className="admin-profile-menu"><strong>{currentAdminName}</strong><span>{currentAdminEmail}</span><span>{currentAdmin.role}</span><button type="button" onClick={() => navigate("account-settings")}><UserRound size={15} /> Account settings</button><button type="button" onClick={() => navigate("help-center")}><LifeBuoy size={15} /> Help center</button><button type="button" disabled={signOutLoading} onClick={() => void signOut()}>{signOutLoading ? "Signing out..." : "Sign out"}</button></div>}</div></div></header>
+      <header className="admin-topbar"><button className="admin-icon-button admin-mobile-menu" type="button" aria-label="Open menu" onClick={() => setMobileOpen(true)}><Menu size={21} /></button><div className="admin-topbar-context"><span>{currentAdmin.role}</span><ChevronRight size={14} /><strong>{activeNav?.label || "Dashboard"}</strong></div><label className="admin-search"><Search size={17} /><input aria-label="Search dashboard" placeholder="Search orders and products..." value={adminSearch} onChange={(event) => { setAdminSearch(event.target.value); setProductPage(1); setOrderPage(1); }} /><kbd>⌘ K</kbd></label><div className="admin-topbar-actions"><button className="admin-icon-button admin-notification-button" type="button" aria-label={`Notifications${unreadOrderNotificationCount ? `, ${unreadOrderNotificationCount} unread` : ""}`} title={orderNotificationLoadError || "Order notifications"} onClick={() => navigate("notifications")}><Bell size={19} />{unreadOrderNotificationCount > 0 && <span className="admin-notification-count">{unreadOrderNotificationCount > 99 ? "99+" : unreadOrderNotificationCount}</span>}</button><div className="admin-profile-wrap"><button className="admin-profile-button" type="button" onClick={() => setProfileOpen(!profileOpen)}><span className="admin-avatar">{currentAdminName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span><span className="admin-profile-name">{currentAdminName}</span><ChevronDown size={15} /></button>{profileOpen && <div className="admin-profile-menu"><strong>{currentAdminName}</strong><span>{currentAdminEmail}</span><span>{currentAdmin.role}</span><button type="button" onClick={() => navigate("account-settings")}><UserRound size={15} /> Account settings</button><button type="button" onClick={() => navigate("help-center")}><LifeBuoy size={15} /> Help center</button><button type="button" disabled={signOutLoading} onClick={() => void signOut()}>{signOutLoading ? "Signing out..." : "Sign out"}</button></div>}</div></div></header>
       <main className="admin-content">
         <div className="admin-page-intro">
           <div><p className="admin-eyebrow">Tribull Store Admin</p><h1>{activeNav?.label || "Dashboard"}</h1><p>Manage your store, catalog, orders, and customers.</p></div>

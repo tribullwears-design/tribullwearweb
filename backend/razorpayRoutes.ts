@@ -3,6 +3,7 @@ import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { getSessionCustomer } from "./authService.js";
 import { buildCheckoutOrder, CheckoutValidationError, prepareCheckoutOrder } from "./checkoutOrderService.js";
+import { publishPaidOrderNotification } from "./orderNotificationService.js";
 import type { OrderDocument } from "./orderStore.js";
 import {
   createOrder,
@@ -171,8 +172,10 @@ export function createRazorpayCheckoutRouter() {
         if (!currentOrder || currentOrder.razorpayPaymentId !== paymentId || currentOrder.payment.status !== "Paid") {
           return res.status(409).json({ error: "Checkout order already has a different payment result" });
         }
+        await publishPaidOrderNotification(currentOrder);
         return res.json({ verified: true, captured: true, order: customerFacingOrder(currentOrder) });
       }
+      if (paymentStatus === "Paid") await publishPaidOrderNotification(updatedOrder);
       return res.json({
         verified: true,
         captured: paymentStatus === "Paid",
@@ -226,10 +229,12 @@ export function createRazorpayCheckoutRouter() {
         const currentOrder = await findOrderByRazorpayOrderId(payment.order_id);
         if (currentOrder?.razorpayPaymentId === payment.id
           && (currentOrder.payment.status === paymentStatus || currentOrder.payment.status === "Paid")) {
+          if (currentOrder.payment.status === "Paid") await publishPaidOrderNotification(currentOrder);
           return res.json({ received: true });
         }
         return res.status(409).json({ error: "Checkout order already has a different payment result" });
       }
+      if (paymentStatus === "Paid") await publishPaidOrderNotification(updatedOrder);
       return res.json({ received: true });
     } catch (error) {
       return sendCheckoutError(res, error);

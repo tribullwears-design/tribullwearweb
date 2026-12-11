@@ -15,8 +15,12 @@ const mocks = vi.hoisted(() => ({
   verifyPaymentSignature: vi.fn(),
   verifyWebhookSignature: vi.fn(),
   getSessionCustomer: vi.fn(),
+  publishPaidOrderNotification: vi.fn(),
 }));
 
+vi.mock("./orderNotificationService.js", () => ({
+  publishPaidOrderNotification: mocks.publishPaidOrderNotification,
+}));
 vi.mock("./authService.js", () => ({ getSessionCustomer: mocks.getSessionCustomer }));
 vi.mock("./checkoutOrderService.js", () => ({
   CheckoutValidationError: class CheckoutValidationError extends Error {
@@ -308,6 +312,7 @@ describe("Razorpay checkout routes", () => {
     expect(response.status).toBe(200);
     expect(body).toMatchObject({ verified: true, captured: true, order: { payment: { status: "Paid" } } });
     expect(mocks.updateRazorpayPayment).toHaveBeenCalledWith("order_test123", "pay_test123", "Paid", "upi");
+    expect(mocks.publishPaidOrderNotification).toHaveBeenCalledTimes(1);
   });
 
   it("does not overwrite a completed order with a different successful payment ID", async () => {
@@ -392,6 +397,7 @@ describe("Razorpay checkout routes", () => {
     expect(response.status).toBe(200);
     expect(body).toEqual({ verified: true, captured: false, order: expect.any(Object) });
     expect(mocks.updateRazorpayPayment).toHaveBeenCalledWith("order_test123", "pay_test123", "Authorized", "upi");
+    expect(mocks.publishPaidOrderNotification).not.toHaveBeenCalled();
   });
 
   it("accepts a signed captured webhook using the exact raw body and updates the matching order", async () => {
@@ -413,6 +419,7 @@ describe("Razorpay checkout routes", () => {
     expect(response.status).toBe(200);
     expect(mocks.verifyWebhookSignature).toHaveBeenCalledWith(Buffer.from(rawBody), "b".repeat(64));
     expect(mocks.updateRazorpayPayment).toHaveBeenCalledWith("order_test123", "pay_test123", "Paid", "upi");
+    expect(mocks.publishPaidOrderNotification).toHaveBeenCalledTimes(1);
   });
 
   it("rejects an invalid webhook signature without changing an order", async () => {

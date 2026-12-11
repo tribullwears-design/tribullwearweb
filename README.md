@@ -29,6 +29,8 @@ Set these Render environment variables:
 
 When `NODE_ENV=production`, the Express server trusts exactly one reverse-proxy hop, as used by Render, for client IP and secure request metadata. Local and test environments do not trust forwarded proxy headers.
 
+Paid Razorpay orders create in-app alerts in the admin dashboard. The dashboard bell shows unread alerts, and the Notifications page supports marking alerts as read.
+
 Set `CATEGORY_API_URL` to the Render service's HTTPS base URL (without a trailing slash) for the Vite development proxy. Keep localhost URLs out of production configuration. Vercel production requests use the checked-in `/api/*` rewrite; the Vercel project is not changed automatically.
 
 ## Admin sign-in and provisioning
