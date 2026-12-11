@@ -38,6 +38,7 @@ import { createRazorpayCheckoutRouter } from "./razorpayRoutes.js";
 import { createAdminOrderRouter } from "./orderRoutes.js";
 import { createOrderTrackingRouter } from "./orderTrackingRoutes.js";
 import { createCustomerRouter } from "./customerRoutes.js";
+import { createCartTrackingRouter } from "./cartTrackingRoutes.js";
 import { logRazorpayConfigurationStatus } from "./razorpayService.js";
 import { requireAdminPermission } from "./adminAuth.js";
 import { createUploadedVideo, createVideo, deleteVideo, listActiveVideos, listVideos, streamVideoFile, updateVideo } from "./videoStore.js";
@@ -145,6 +146,7 @@ async function startServer() {
   app.use(createAdminOrderRouter());
   app.use(createOrderTrackingRouter());
   app.use(createCustomerRouter());
+  app.use(createCartTrackingRouter());
   app.get("/health", (_req, res) => {
     res.status(200).json({
       status: "ok",

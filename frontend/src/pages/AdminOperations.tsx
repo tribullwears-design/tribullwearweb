@@ -24,6 +24,14 @@ type OperationRecord = {
   updatedAt: string;
 };
 
+type TrackedCart = {
+  id: string;
+  items: Array<{ productId: string; name?: string; quantity: number; variant?: string }>;
+  customer?: { name: string; email: string };
+  createdAt: string;
+  lastActivityAt: string;
+};
+
 type CatalogProduct = {
   id: string;
   name: string;
@@ -107,7 +115,7 @@ const moduleLabels: Record<OperationModule, { title: string; subtitle: string; s
   },
   "abandoned-carts": {
     title: "Abandoned Carts",
-    subtitle: "Cart contents are currently saved only in the visitor’s browser.",
+    subtitle: "Carts appear here after one hour without activity and are automatically deleted after 30 days.",
     statuses: [],
     fields: [],
     noun: "cart",
@@ -165,6 +173,7 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
   const [records, setRecords] = useState<OperationRecord[]>([]);
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [abandonedCarts, setAbandonedCarts] = useState<TrackedCart[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -187,11 +196,14 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
     setError("");
     try {
       const requests: Promise<Response>[] = [];
-      if (module !== "abandoned-carts" && module !== "stock-alerts") {
+      if (module === "abandoned-carts") {
+        requests.push(apiFetch("/api/admin/abandoned-carts", { cache: "no-store" }));
+      } else if (module !== "stock-alerts") {
         requests.push(apiFetch(`/api/admin/operations/${module}`, { cache: "no-store" }));
       }
-      if (["variants", "stock-alerts", "seo"].includes(module)) {
-        requests.push(apiFetch("/api/admin/products", { cache: "no-store" }));
+      if (["variants", "stock-alerts", "seo", "abandoned-carts"].includes(module)) {
+        const productEndpoint = module === "abandoned-carts" ? "/api/products" : "/api/admin/products";
+        requests.push(apiFetch(productEndpoint, { cache: "no-store" }));
       }
       if (["returns", "shipping", "payments"].includes(module)) {
         requests.push(apiFetch("/api/orders", { cache: "no-store" }));
@@ -204,8 +216,16 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
       const failed = payloads.find(({ response }) => !response.ok);
       if (failed) throw new Error(getErrorMessage(failed.payload, "Unable to load admin data."));
 
+      if (module === "abandoned-carts") {
+        setAbandonedCarts(payloads[0].payload as TrackedCart[]);
+        setProducts(payloads[1].payload as CatalogProduct[]);
+        setRecords([]);
+        setOrders([]);
+        return;
+      }
+
       let index = 0;
-      if (module !== "abandoned-carts" && module !== "stock-alerts") {
+      if (module !== "stock-alerts") {
         setRecords(payloads[index].payload as OperationRecord[]);
         index += 1;
       } else {
@@ -222,6 +242,7 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
       } else {
         setOrders([]);
       }
+      setAbandonedCarts([]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load admin data.");
     } finally {
@@ -588,11 +609,44 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
       );
     }
 
-    return (
-      <div className="admin-operation-notice admin-operation-notice--warning">
-        <AlertTriangle size={18} />
-        <div><strong>Abandoned-cart data is not available yet.</strong><p>The storefront currently keeps carts in each visitor’s browser storage. The server cannot identify carts left behind, so this page will not show invented customer records. A consent-aware cart sync and abandonment tracking flow is needed before this section can work.</p></div>
+    const productById = new Map(products.map((product) => [product.id, product]));
+    return abandonedCarts.length ? (
+      <div className="admin-abandoned-cart-list">
+        {abandonedCarts.map((cart) => {
+          const itemCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+          const knownItems = cart.items.map((item) => ({
+            ...item,
+            product: productById.get(item.productId),
+          }));
+          const cartValue = knownItems.reduce((sum, item) => sum + (item.product?.price || 0) * item.quantity, 0);
+          return (
+            <article className="admin-abandoned-cart" key={cart.id}>
+              <div className="admin-operation-record__heading">
+                <div>
+                  <strong>{cart.customer?.name || "Guest customer"}</strong>
+                  <span>{cart.customer?.email || "Anonymous cart"} · Last active {new Date(cart.lastActivityAt).toLocaleString("en-IN")}</span>
+                </div>
+                <span className="admin-status admin-status--pending">Abandoned</span>
+              </div>
+              <div className="admin-abandoned-cart__items">
+                {knownItems.map((item, index) => (
+                  <div key={`${item.productId}-${index}`}>
+                    {item.product?.image && <img src={item.product.image} alt="" />}
+                    <span><strong>{item.product?.name || item.name || item.productId}</strong>{item.variant && <small>{item.variant}</small>}</span>
+                    <span>× {item.quantity}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="admin-operation-record__footer">
+                <span>{itemCount} item{itemCount === 1 ? "" : "s"} · Estimated total {cartValue ? formatCurrency(cartValue) : "—"}</span>
+                {cart.customer?.email && <a className="admin-small-button" href={`mailto:${encodeURIComponent(cart.customer.email)}?subject=${encodeURIComponent("Your Tribull cart")}`}>Email customer</a>}
+              </div>
+            </article>
+          );
+        })}
       </div>
+    ) : (
+      <div className="admin-empty-state"><strong>No abandoned carts yet.</strong><span>Cart snapshots appear here after one hour without activity.</span></div>
     );
   };
 

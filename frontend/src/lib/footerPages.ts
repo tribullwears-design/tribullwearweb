@@ -31,7 +31,7 @@ export const footerPages = {
   },
   "privacy-policy": {
     title: "Privacy Policy",
-    description: "We use the contact and delivery details you provide to manage your account, process orders, arrange delivery, and respond to support requests. Payment details are entered through the checkout payment provider.",
+    description: "We use the contact and delivery details you provide to manage your account, process orders, arrange delivery, and respond to support requests. Cart items, quantities, and selected variants may be synced to our server for up to 30 days to identify abandoned carts. Carts are linked to your account only when you are signed in; guest carts use a random session identifier. We do not send automatic abandoned-cart messages. Payment details are entered through the checkout payment provider.",
     action: "support",
     actionLabel: "Ask about privacy",
   },

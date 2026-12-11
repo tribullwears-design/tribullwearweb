@@ -436,6 +436,7 @@ body.header-overlay-open { overflow:hidden; }
 .header-quantity span { margin:0; min-width:12px; text-align:center; }
 .header-cart-total { display:flex; justify-content:space-between; margin:24px 0 16px; padding-top:16px; border-top:1px solid rgba(27,54,45,.2); font:700 13px Montserrat,sans-serif; }
 .header-checkout { width:100%; }
+.header-cart-data-notice { margin:10px 0 0; color:rgba(27,54,45,.62); font:500 10px/1.5 Montserrat,sans-serif; }
 .header-cart-button { position:relative; }
 .header-cart-button > span { position:absolute; top:1px; right:1px; display:grid; place-items:center; min-width:12px; height:12px; padding:0 3px; border-radius:10px; background:var(--tribull-green); color:var(--tribull-cream); font:700 8px/1 Montserrat,sans-serif; }
 

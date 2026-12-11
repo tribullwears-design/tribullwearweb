@@ -10,6 +10,7 @@ import { RouteLoadingProvider } from "./contexts/RouteLoadingContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import { apiFetch } from "./lib/api";
+import { syncAbandonedCartSnapshot } from "./lib/cartSync";
 import FAQsPage from "./pages/FAQsPage";
 import ContactPage from "./pages/ContactPage";
 import TrackOrderPage from "./pages/TrackOrderPage";
@@ -180,6 +181,32 @@ function RouteLoadingFallback() {
 function App() {
   const [location] = useLocation();
   const [routeLoading, setRouteLoading] = useState(() => location.startsWith("/category/") || location.startsWith("/product/"));
+
+  useEffect(() => {
+    if (location.startsWith("/admin26")) return;
+    let debounceTimer = 0;
+    const sync = () => {
+      window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => { void syncAbandonedCartSnapshot(); }, 600);
+    };
+    const syncIfVisible = () => {
+      if (document.visibilityState === "visible") sync();
+    };
+    const periodicSync = window.setInterval(syncIfVisible, 5 * 60 * 1000);
+    window.addEventListener("tribull-cart-updated", sync);
+    window.addEventListener("storage", sync);
+    window.addEventListener("focus", syncIfVisible);
+    document.addEventListener("visibilitychange", syncIfVisible);
+    sync();
+    return () => {
+      window.clearTimeout(debounceTimer);
+      window.clearInterval(periodicSync);
+      window.removeEventListener("tribull-cart-updated", sync);
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("focus", syncIfVisible);
+      document.removeEventListener("visibilitychange", syncIfVisible);
+    };
+  }, [location]);
 
   useLayoutEffect(() => {
     const previousScrollRestoration = window.history.scrollRestoration;
