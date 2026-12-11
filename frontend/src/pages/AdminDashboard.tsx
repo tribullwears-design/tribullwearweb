@@ -18,6 +18,7 @@ import { adminPermissionSections, adminRoleTitles, defaultRolePermissions, getEf
 import { getAdminProductLoadError } from "../lib/adminProductError";
 import AdminAccountSettings from "./AdminAccountSettings";
 import AdminHelpCenter from "./AdminHelpCenter";
+import AdminOperations, { type OperationModule } from "./AdminOperations";
 import { getCheckoutPaymentLabel } from "../../../shared/checkout";
 import { filterOrders, getDashboardMetrics, paginate, type DashboardMetrics, type DashboardRange } from "../lib/adminDashboardData";
 import { createCategory, createSubcategory, defaultCategoryHierarchy, deleteCategory, deleteSubcategory as deleteSubcategoryApi, loadCategoryHierarchy, publishCategoryHierarchy, saveCategoryHierarchy, updateCategory, updateCategoryVisibility, updateSubcategory, updateSubcategoryVisibility, type CategoryHierarchy } from "../lib/categoryHierarchy";
@@ -93,11 +94,12 @@ type NavSection = { label: string; items: NavItem[] };
 
 const navigation: NavSection[] = [
   { label: "Dashboard", items: [{ label: "Dashboard", icon: LayoutDashboard, screen: "dashboard" }] },
-  { label: "Products", items: [{ label: "All Products", icon: ShoppingBag, screen: "products" }, { label: "Best Selling", icon: BarChart3, screen: "best-selling" }, { label: "New Arrivals", icon: Tag, screen: "new-arrivals" }, { label: "Add Product", icon: Plus, screen: "add-product" }, { label: "Moving Navbar", icon: Megaphone, screen: "moving-navbar" }, { label: "Logo Update", icon: Image, screen: "logo-update" }, { label: "Customize Image", icon: Image, screen: "customize-image" }, { label: "Corporate Image", icon: Image, screen: "corporate-image" }, { label: "Categories", icon: Tag, screen: "categories" }, { label: "Inventory", icon: Box, screen: "inventory" }, { label: "Videos", icon: Video, screen: "videos" }, { label: "Banners", icon: Image, screen: "banners" }] },
+  { label: "Products", items: [{ label: "All Products", icon: ShoppingBag, screen: "products" }, { label: "Best Selling", icon: BarChart3, screen: "best-selling" }, { label: "New Arrivals", icon: Tag, screen: "new-arrivals" }, { label: "Add Product", icon: Plus, screen: "add-product" }, { label: "Product Variants", icon: Boxes, screen: "variants" }, { label: "Stock Alerts", icon: AlertTriangle, screen: "stock-alerts" }, { label: "Moving Navbar", icon: Megaphone, screen: "moving-navbar" }, { label: "Logo Update", icon: Image, screen: "logo-update" }, { label: "Customize Image", icon: Image, screen: "customize-image" }, { label: "Corporate Image", icon: Image, screen: "corporate-image" }, { label: "Categories", icon: Tag, screen: "categories" }, { label: "Inventory", icon: Box, screen: "inventory" }, { label: "Videos", icon: Video, screen: "videos" }, { label: "Banners", icon: Image, screen: "banners" }] },
   { label: "Orders", items: [{ label: "All Orders", icon: ClipboardList, screen: "orders" }, { label: "Pending Orders", icon: PackageOpen, screen: "orders-pending" }, { label: "Processing Orders", icon: Boxes, screen: "orders-processing" }, { label: "Shipped Orders", icon: Truck, screen: "orders-shipped" }, { label: "Delivered Orders", icon: PackageCheck, screen: "orders-delivered" }, { label: "Cancelled Orders", icon: Archive, screen: "orders-cancelled" }] },
+  { label: "Operations", items: [{ label: "Returns & Exchanges", icon: Archive, screen: "returns" }, { label: "Shipping", icon: Truck, screen: "shipping" }, { label: "Payments & Refunds", icon: DollarSign, screen: "payments" }, { label: "Abandoned Carts", icon: ShoppingBag, screen: "abandoned-carts" }] },
   { label: "Customers", items: [{ label: "Customers", icon: Users, screen: "customers" }, { label: "Customer Details", icon: UserRound, screen: "customer-details" }] },
   { label: "Marketing", items: [{ label: "Discounts", icon: Percent, screen: "discounts" }, { label: "Coupons", icon: Tag, screen: "coupons" }] },
-  { label: "Content", items: [{ label: "Collections", icon: Boxes, screen: "collections" }, { label: "Reviews", icon: Star, screen: "reviews" }, { label: "Logo Update", icon: Image, screen: "logo-update" }, { label: "Social Media", icon: Globe2, screen: "social-media" }] },
+  { label: "Content", items: [{ label: "Collections", icon: Boxes, screen: "collections" }, { label: "Reviews", icon: Star, screen: "reviews" }, { label: "SEO Management", icon: Globe2, screen: "seo" }, { label: "Notifications", icon: Bell, screen: "notifications" }, { label: "Logo Update", icon: Image, screen: "logo-update" }, { label: "Social Media", icon: Globe2, screen: "social-media" }] },
   { label: "Analytics", items: [{ label: "Analytics", icon: BarChart3, screen: "analytics" }, { label: "Sales Reports", icon: Activity, screen: "sales-reports" }, { label: "Product Reports", icon: FileText, screen: "product-reports" }] },
   { label: "Settings", items: [{ label: "General Settings", icon: Settings, screen: "general-settings" }, { label: "Account Settings", icon: UserRound, screen: "account-settings" }, { label: "Admin Users", icon: Users, screen: "admin-users" }] },
   { label: "Help", items: [{ label: "Help Center", icon: LifeBuoy, screen: "help-center" }] },
@@ -112,6 +114,8 @@ const adminRoutes: Record<string, string> = {
   "logo-update": "/admin26/products/logo",
   "customize-image": "/admin26/products/customize-image",
   "corporate-image": "/admin26/products/corporate-image",
+  variants: "/admin26/products/variants",
+  "stock-alerts": "/admin26/products/stock-alerts",
   categories: "/admin26/products/categories",
   inventory: "/admin26/products/inventory",
   orders: "/admin26/orders",
@@ -120,6 +124,10 @@ const adminRoutes: Record<string, string> = {
   "orders-shipped": "/admin26/orders/shipped",
   "orders-delivered": "/admin26/orders/delivered",
   "orders-cancelled": "/admin26/orders/cancelled",
+  returns: "/admin26/operations/returns",
+  shipping: "/admin26/operations/shipping",
+  payments: "/admin26/operations/payments",
+  "abandoned-carts": "/admin26/operations/abandoned-carts",
   customers: "/admin26/customers",
   "customer-details": "/admin26/customers/details",
   discounts: "/admin26/marketing/discounts",
@@ -129,6 +137,8 @@ const adminRoutes: Record<string, string> = {
   videos: "/admin26/products/videos",
   collections: "/admin26/content/collections",
   reviews: "/admin26/content/reviews",
+  seo: "/admin26/content/seo",
+  notifications: "/admin26/content/notifications",
   featured: "/admin26/content/featured-products",
   "social-media": "/admin26/content/social-media",
   analytics: "/admin26/analytics",
@@ -154,11 +164,11 @@ function summarizeAdminPermissions(permissions: AdminPermissions) {
 type CurrentAdmin = { id?: string; role: AdminRoleTitle; status: "Active" | "Inactive"; permissions: AdminPermissions };
 
 function permissionSectionForScreen(screen: string): AdminPermissionSection {
-  if (["products", "best-selling", "new-arrivals", "add-product", "edit-product", "logo-update", "customize-image", "corporate-image", "categories", "inventory", "videos", "banners"].includes(screen)) return "products";
-  if (screen.startsWith("orders")) return "orders";
+  if (["products", "best-selling", "new-arrivals", "add-product", "edit-product", "variants", "stock-alerts", "logo-update", "customize-image", "corporate-image", "categories", "inventory", "videos", "banners"].includes(screen)) return "products";
+  if (screen.startsWith("orders") || ["returns", "shipping", "payments", "abandoned-carts"].includes(screen)) return "orders";
   if (["customers", "customer-details"].includes(screen)) return "customers";
   if (["discounts", "coupons", "promotions"].includes(screen)) return "marketing";
-  if (["collections", "featured", "reviews", "social-media", "moving-navbar"].includes(screen)) return "content";
+  if (["collections", "featured", "reviews", "seo", "notifications", "social-media", "moving-navbar"].includes(screen)) return "content";
   if (["analytics", "sales-reports", "product-reports"].includes(screen)) return "analytics";
   if (screen === "admin-users") return "adminUsers";
   if (screen === "general-settings") return "settings";
@@ -2815,6 +2825,15 @@ export default function AdminDashboard({ initialScreen = "dashboard", productId 
         </div>
       ) : <EmptyState title="No customer reviews yet." message="Reviews will appear here after customers submit them." />}
     </AdminPanel>;
+    if (screen === "variants" || screen === "stock-alerts") {
+      return <AdminOperations module={screen as OperationModule} canEdit={canEdit("products")} />;
+    }
+    if (screen === "returns" || screen === "shipping" || screen === "payments" || screen === "abandoned-carts") {
+      return <AdminOperations module={screen as OperationModule} canEdit={canEdit("orders")} />;
+    }
+    if (screen === "seo" || screen === "notifications") {
+      return <AdminOperations module={screen as OperationModule} canEdit={canEdit("content")} />;
+    }
     if (screen === "logo-update") return <SiteLogoManagement canEdit={canEdit("products")} />;
     if (screen === "add-product") return <AdminPanel title="Add Product"><AddProductForm productForm={productForm} setProductForm={setProductForm} hierarchy={categoryHierarchy} hierarchyLoading={categoryHierarchyLoading} hierarchyError={categoryHierarchyError} onRetryHierarchy={retryCategoryHierarchy} onSave={saveProduct} onCancel={() => { setPendingProductSideImages(Array(MAX_PRODUCT_SIDE_IMAGES).fill(null)); setPendingProductColorImages({}); navigate("products"); }} imageError={imageError} onImageChange={handleProductImageChange} savedNotice={savedNotice} productSaving={productSaving} discountOffers={discountOffers} pendingSideImages={pendingProductSideImages} onPendingSideImagesChange={setPendingProductSideImages} pendingColorImages={pendingProductColorImages} onPendingColorImagesChange={setPendingProductColorImages} /></AdminPanel>;
     if (screen === "customize-image") return <HomeFeatureImageManagement type="customize" canEdit={canEdit("products")} />;

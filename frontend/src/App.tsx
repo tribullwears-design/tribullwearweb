@@ -45,6 +45,8 @@ function Router() {
       <Route path={"/admin26/products/logo"}>{() => <AdminRoute initialScreen="logo-update" />}</Route>
       <Route path={"/admin26/products/customize-image"}>{() => <AdminRoute initialScreen="customize-image" />}</Route>
       <Route path={"/admin26/products/corporate-image"}>{() => <AdminRoute initialScreen="corporate-image" />}</Route>
+      <Route path={"/admin26/products/variants"}>{() => <AdminRoute initialScreen="variants" />}</Route>
+      <Route path={"/admin26/products/stock-alerts"}>{() => <AdminRoute initialScreen="stock-alerts" />}</Route>
       <Route path={"/admin26/products/edit/:id"}>{(params) => <AdminRoute initialScreen="edit-product" productId={params.id} />}</Route>
       <Route path={"/admin26/products/categories"}>{() => <AdminRoute initialScreen="categories" />}</Route>
       <Route path={"/admin26/products/inventory"}>{() => <AdminRoute initialScreen="inventory" />}</Route>
@@ -56,6 +58,10 @@ function Router() {
       <Route path={"/admin26/orders/shipped"}>{() => <AdminRoute initialScreen="orders-shipped" />}</Route>
       <Route path={"/admin26/orders/delivered"}>{() => <AdminRoute initialScreen="orders-delivered" />}</Route>
       <Route path={"/admin26/orders/cancelled"}>{() => <AdminRoute initialScreen="orders-cancelled" />}</Route>
+      <Route path={"/admin26/operations/returns"}>{() => <AdminRoute initialScreen="returns" />}</Route>
+      <Route path={"/admin26/operations/shipping"}>{() => <AdminRoute initialScreen="shipping" />}</Route>
+      <Route path={"/admin26/operations/payments"}>{() => <AdminRoute initialScreen="payments" />}</Route>
+      <Route path={"/admin26/operations/abandoned-carts"}>{() => <AdminRoute initialScreen="abandoned-carts" />}</Route>
       <Route path={"/admin26/customers"}>{() => <AdminRoute initialScreen="customers" />}</Route>
       <Route path={"/admin26/customers/details"}>{() => <AdminRoute initialScreen="customer-details" />}</Route>
       <Route path={"/admin26/marketing/discounts"}>{() => <AdminRoute initialScreen="discounts" />}</Route>
@@ -64,6 +70,8 @@ function Router() {
       <Route path={"/admin26/content/banners"}>{() => <AdminRoute initialScreen="banners" />}</Route>
       <Route path={"/admin26/content/collections"}>{() => <AdminRoute initialScreen="collections" />}</Route>
       <Route path={"/admin26/content/reviews"}>{() => <AdminRoute initialScreen="reviews" />}</Route>
+      <Route path={"/admin26/content/seo"}>{() => <AdminRoute initialScreen="seo" />}</Route>
+      <Route path={"/admin26/content/notifications"}>{() => <AdminRoute initialScreen="notifications" />}</Route>
       <Route path={"/admin26/content/featured-products"}>{() => <AdminRoute initialScreen="featured" />}</Route>
       <Route path={"/admin26/content/social-media"}>{() => <AdminRoute initialScreen="social-media" />}</Route>
       <Route path={"/admin26/analytics"}>{() => <AdminRoute initialScreen="analytics" />}</Route>

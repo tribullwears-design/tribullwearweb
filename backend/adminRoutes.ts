@@ -28,6 +28,16 @@ import {
   issueAdminSession,
   validateCustomerAuthConfiguration,
 } from "./authService.js";
+import {
+  createAdminOperation,
+  deleteAdminOperation,
+  isAdminOperationModule,
+  listAdminOperations,
+  updateAdminOperation,
+  AdminOperationValidationError,
+  type AdminOperationModule,
+} from "./adminOperationsStore.js";
+import type { AdminPermissionSection } from "../shared/adminPermissions.js";
 
 export const adminLoginRateLimit = {
   windowMs: 15 * 60 * 1000,
@@ -292,8 +302,63 @@ export function createAdminRouter() {
       return res.status(500).json({ error: "Unable to delete review right now" });
     }
   });
+  router.get("/api/admin/operations/:module", requireAdminOperationPermission("view"), async (req, res) => {
+    if (!isAdminOperationModule(req.params.module)) return res.status(400).json({ error: "Operation module is invalid" });
+    try {
+      res.set("Cache-Control", "no-store");
+      res.json(await listAdminOperations(req.params.module));
+    } catch (error) {
+      console.error("Could not load admin operations.", error);
+      res.status(500).json({ error: "Unable to load records right now" });
+    }
+  });
+  router.post("/api/admin/operations/:module", requireAdminOperationPermission("edit"), async (req, res) => {
+    if (!isAdminOperationModule(req.params.module)) return res.status(400).json({ error: "Operation module is invalid" });
+    try {
+      res.status(201).json(await createAdminOperation(req.params.module, req.body));
+    } catch (error) {
+      if (error instanceof AdminOperationValidationError) return res.status(400).json({ error: error.message });
+      console.error("Could not create admin operation.", error);
+      res.status(500).json({ error: "Unable to create record right now" });
+    }
+  });
+  router.patch("/api/admin/operations/:module/:id", requireAdminOperationPermission("edit"), async (req, res) => {
+    if (!isAdminOperationModule(req.params.module)) return res.status(400).json({ error: "Operation module is invalid" });
+    try {
+      const record = await updateAdminOperation(req.params.module, req.params.id, req.body);
+      if (!record) return res.status(404).json({ error: "Record not found" });
+      res.json(record);
+    } catch (error) {
+      if (error instanceof AdminOperationValidationError) return res.status(400).json({ error: error.message });
+      console.error("Could not update admin operation.", error);
+      res.status(500).json({ error: "Unable to update record right now" });
+    }
+  });
+  router.delete("/api/admin/operations/:module/:id", requireAdminOperationPermission("edit"), async (req, res) => {
+    if (!isAdminOperationModule(req.params.module)) return res.status(400).json({ error: "Operation module is invalid" });
+    try {
+      if (!await deleteAdminOperation(req.params.module, req.params.id)) return res.status(404).json({ error: "Record not found" });
+      res.json({ deleted: true });
+    } catch (error) {
+      if (error instanceof AdminOperationValidationError) return res.status(400).json({ error: error.message });
+      console.error("Could not delete admin operation.", error);
+      res.status(500).json({ error: "Unable to delete record right now" });
+    }
+  });
 
   return router;
+}
+
+function requireAdminOperationPermission(action: "view" | "edit") {
+  return (req: Request, res: Response, next: () => void) => {
+    const module = req.params.module;
+    const section: AdminPermissionSection =
+      module === "variants" || module === "stock-alerts" ? "products"
+        : module === "seo" || module === "notifications" ? "content"
+          : ["returns", "shipping", "payments", "abandoned-carts"].includes(module) ? "orders"
+            : "dashboard";
+    return requireAdminPermission(section, action)(req, res, next);
+  };
 }
 
 function sendAdminUserError(response: import("express").Response, error: unknown) {
