@@ -14,10 +14,10 @@ export function apiUrl(path: string) {
   return `${configuredApiBaseUrl}${path}`;
 }
 
-export function apiFetch(input: string, init?: RequestInit) {
+export function apiFetch(input: string, init?: RequestInit, timeoutOverrideMs?: number) {
   const controller = new AbortController();
   const method = init?.method?.toUpperCase() || "GET";
-  const timeoutMs = method === "GET" ? 12_000 : 30_000;
+  const timeoutMs = timeoutOverrideMs ?? (method === "GET" ? 12_000 : 30_000);
   const externalSignal = init?.signal;
 
   if (externalSignal) {
@@ -25,10 +25,10 @@ export function apiFetch(input: string, init?: RequestInit) {
     else externalSignal.addEventListener("abort", () => controller.abort(), { once: true });
   }
 
-  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+  const timeout = globalThis.setTimeout(() => controller.abort(), timeoutMs);
   return fetch(apiUrl(input), {
     ...init,
     credentials: init?.credentials ?? "include",
     signal: controller.signal,
-  }).finally(() => window.clearTimeout(timeout));
+  }).finally(() => globalThis.clearTimeout(timeout));
 }

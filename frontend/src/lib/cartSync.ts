@@ -1,4 +1,4 @@
-import { apiFetch } from "./api";
+import { apiFetch, apiUrl } from "./api";
 
 type CartSnapshotItem = {
   productId: string;
@@ -68,18 +68,46 @@ function getSnapshotItems(): CartSnapshotItem[] {
   }).slice(0, 50);
 }
 
+function getSnapshotPayload() {
+  return JSON.stringify({ sessionId: getSessionId(), items: getSnapshotItems() });
+}
+
 export async function syncAbandonedCartSnapshot() {
   if (typeof window === "undefined") return;
   try {
     const response = await apiFetch("/api/cart-tracking/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId: getSessionId(), items: getSnapshotItems() }),
+      body: getSnapshotPayload(),
     });
     if (!response.ok) {
       console.warn("Cart snapshot sync failed.", { status: response.status });
     }
   } catch (error) {
     console.warn("Cart snapshot could not reach the server.", error);
+  }
+}
+
+export function flushAbandonedCartSnapshot() {
+  if (typeof window === "undefined") return;
+  try {
+    const body = getSnapshotPayload();
+    const url = apiUrl("/api/cart-tracking/sync");
+    const beaconBody = new Blob([body], { type: "application/json" });
+    if (navigator.sendBeacon?.(url, beaconBody)) return;
+
+    void fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      keepalive: true,
+      body,
+    }).then((response) => {
+      if (!response.ok) console.warn("Cart snapshot exit sync failed.", { status: response.status });
+    }).catch((error: unknown) => {
+      console.warn("Cart snapshot exit sync could not reach the server.", error);
+    });
+  } catch (error) {
+    console.warn("Cart snapshot could not be queued before leaving the site.", error);
   }
 }

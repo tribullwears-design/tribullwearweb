@@ -31,15 +31,20 @@ describe("frontend API client", () => {
 
     await apiFetch("/api/auth/me");
 
-    expect(fetchMock).toHaveBeenCalledWith("/api/auth/me", {
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/me", expect.objectContaining({
       credentials: "include",
-    });
+      signal: expect.any(AbortSignal),
+    }));
   });
 
   it("sends admin login through the same-origin development proxy with cookies enabled", async () => {
     vi.stubGlobal("window", { location: { hostname: "localhost" } });
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 401 }));
     await apiFetch("/api/admin/auth/login", { method: "POST" });
-    expect(fetchMock).toHaveBeenCalledWith("/api/admin/auth/login", { method: "POST", credentials: "include" });
+    expect(fetchMock).toHaveBeenCalledWith("/api/admin/auth/login", expect.objectContaining({
+      method: "POST",
+      credentials: "include",
+      signal: expect.any(AbortSignal),
+    }));
   });
 });

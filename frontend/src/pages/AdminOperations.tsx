@@ -299,13 +299,13 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
       if (module === "notifications") {
         requests.push(apiFetch("/api/admin/order-notifications", { cache: "no-store" }));
       } else if (module === "abandoned-carts") {
-        requests.push(apiFetch("/api/admin/abandoned-carts", { cache: "no-store" }));
+        requests.push(apiFetch("/api/admin/abandoned-carts", { cache: "no-store" }, 60_000));
       } else if (module !== "stock-alerts") {
         requests.push(apiFetch(`/api/admin/operations/${module}`, { cache: "no-store" }));
       }
       if (["variants", "stock-alerts", "seo", "abandoned-carts"].includes(module)) {
         const productEndpoint = module === "abandoned-carts" ? "/api/products" : "/api/admin/products";
-        requests.push(apiFetch(productEndpoint, { cache: "no-store" }));
+        requests.push(apiFetch(productEndpoint, { cache: "no-store" }, module === "abandoned-carts" ? 60_000 : undefined));
       }
       if (["returns", "shipping", "payments"].includes(module)) {
         requests.push(apiFetch("/api/orders", { cache: "no-store" }));
@@ -359,7 +359,10 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
       setOrderNotifications([]);
       setUnreadNotificationCount(0);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load admin data.");
+      const message = cause instanceof Error && cause.name === "AbortError"
+        ? "Loading took too long. Check your connection and refresh the cart list."
+        : cause instanceof Error ? cause.message : "Unable to load admin data.";
+      setError(message);
     } finally {
       if (!quiet) setLoading(false);
     }
