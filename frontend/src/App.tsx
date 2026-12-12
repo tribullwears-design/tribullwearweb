@@ -63,6 +63,11 @@ function Router() {
       <Route path={"/admin26/operations/shipping"}>{() => <AdminRoute initialScreen="shipping" />}</Route>
       <Route path={"/admin26/operations/payments"}>{() => <AdminRoute initialScreen="payments" />}</Route>
       <Route path={"/admin26/operations/abandoned-carts"}>{() => <AdminRoute initialScreen="abandoned-carts" />}</Route>
+      <Route path={"/admin26/operations/suppliers"}>{() => <AdminRoute initialScreen="suppliers" />}</Route>
+      <Route path={"/admin26/operations/gst-tax"}>{() => <AdminRoute initialScreen="gst-tax" />}</Route>
+      <Route path={"/admin26/operations/bulk-import-export"}>{() => <AdminRoute initialScreen="bulk-import-export" />}</Route>
+      <Route path={"/admin26/operations/activity-logs"}>{() => <AdminRoute initialScreen="activity-logs" />}</Route>
+      <Route path={"/admin26/operations/backup-restore"}>{() => <AdminRoute initialScreen="backup-restore" />}</Route>
       <Route path={"/admin26/customers"}>{() => <AdminRoute initialScreen="customers" />}</Route>
       <Route path={"/admin26/customers/details"}>{() => <AdminRoute initialScreen="customer-details" />}</Route>
       <Route path={"/admin26/marketing/discounts"}>{() => <AdminRoute initialScreen="discounts" />}</Route>

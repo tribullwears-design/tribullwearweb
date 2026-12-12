@@ -11,6 +11,11 @@ export const adminOperationModules = [
   "abandoned-carts",
   "seo",
   "notifications",
+  "suppliers",
+  "gst-tax",
+  "activity-logs",
+  "bulk-import-export",
+  "backup-restore",
 ] as const;
 
 export type AdminOperationModule = typeof adminOperationModules[number];
@@ -88,6 +93,11 @@ const moduleStatuses: Record<AdminOperationModule, readonly string[]> = {
   "abandoned-carts": [],
   seo: ["Draft", "Published", "Needs review"],
   notifications: ["Draft", "Paused"],
+  suppliers: ["Active", "Inactive", "On hold"],
+  "gst-tax": ["Active", "Inactive"],
+  "activity-logs": ["Created", "Updated", "Deleted", "Signed in", "Exported"],
+  "bulk-import-export": ["Completed", "Failed", "Pending"],
+  "backup-restore": ["Completed", "Failed", "Scheduled"],
 };
 
 const moduleMetadataKeys: Record<AdminOperationModule, readonly string[]> = {
@@ -99,6 +109,11 @@ const moduleMetadataKeys: Record<AdminOperationModule, readonly string[]> = {
   "abandoned-carts": [],
   seo: ["productId", "productName", "metaTitle", "metaDescription", "canonicalUrl"],
   notifications: ["channel", "audience", "template", "sendTime"],
+  suppliers: ["contactName", "email", "phone", "gstNumber", "address", "paymentTerms"],
+  "gst-tax": ["taxName", "taxRate", "hsnCode", "gstIn", "state", "effectiveFrom"],
+  "activity-logs": ["actor", "action", "entityType", "entityId", "ipAddress"],
+  "bulk-import-export": ["operation", "fileName", "recordCount", "format"],
+  "backup-restore": ["operation", "fileName", "collectionCount", "recordCount"],
 };
 
 const requiredMetadataKeys: Partial<Record<AdminOperationModule, readonly string[]>> = {
@@ -108,6 +123,11 @@ const requiredMetadataKeys: Partial<Record<AdminOperationModule, readonly string
   payments: ["orderId", "refundAmount", "reason"],
   seo: ["productId", "metaTitle", "metaDescription"],
   notifications: ["channel", "audience", "template"],
+  suppliers: ["contactName", "phone"],
+  "gst-tax": ["taxName", "taxRate"],
+  "activity-logs": ["actor", "action", "entityType"],
+  "bulk-import-export": ["operation", "fileName", "format"],
+  "backup-restore": ["operation", "fileName"],
 };
 
 export function validateAdminOperation(module: AdminOperationModule, value: unknown) {

@@ -38,6 +38,7 @@ import {
   AdminOperationValidationError,
   type AdminOperationModule,
 } from "./adminOperationsStore.js";
+import { getDatabase } from "./database.js";
 import type { AdminPermissionSection } from "../shared/adminPermissions.js";
 
 export const adminLoginRateLimit = {
@@ -303,6 +304,62 @@ export function createAdminRouter() {
       return res.status(500).json({ error: "Unable to delete review right now" });
     }
   });
+  router.get("/api/admin/backup/export", requireAdminPermission("settings", "view"), async (_req, res) => {
+    const allowedCollections = new Set([
+      "products", "orders", "categories", "admin-operation-records", "storefront-settings",
+      "product-type-categories", "category-banners", "collections", "reviews",
+      "abandoned-carts", "order-notifications",
+    ]);
+    try {
+      const db = await getDatabase();
+      const collections: Record<string, unknown[]> = {};
+      for (const name of await db.listCollections({}, { nameOnly: true }).toArray().then((items) => items.map((item) => item.name))) {
+        if (!allowedCollections.has(name)) continue;
+        const documents = await db.collection(name).find({}, { projection: { _id: 0 } }).toArray();
+        collections[name] = documents;
+      }
+      res.set("Content-Type", "application/json");
+      res.set("Content-Disposition", 'attachment; filename="tribull-admin-backup.json"');
+      res.json({ version: 1, exportedAt: new Date().toISOString(), collections });
+    } catch (error) {
+      console.error("Could not export admin backup.", error);
+      res.status(500).json({ error: "Unable to export backup right now" });
+    }
+  });
+
+  router.post("/api/admin/backup/restore", requireAdminPermission("settings", "edit"), async (req, res) => {
+    const allowedCollections = new Set([
+      "products", "orders", "categories", "admin-operation-records", "storefront-settings",
+      "product-type-categories", "category-banners", "collections", "reviews",
+      "abandoned-carts", "order-notifications",
+    ]);
+    try {
+      const input = req.body as { version?: unknown; collections?: unknown };
+      if (input?.version !== 1 || !input.collections || typeof input.collections !== "object" || Array.isArray(input.collections)) {
+        return res.status(400).json({ error: "Invalid Tribull backup file" });
+      }
+      const db = await getDatabase();
+      let collectionCount = 0;
+      let recordCount = 0;
+      for (const [name, documents] of Object.entries(input.collections as Record<string, unknown>)) {
+        if (!allowedCollections.has(name)) continue;
+        if (!Array.isArray(documents) || documents.length > 50000) {
+          return res.status(400).json({ error: `Invalid data for collection ${name}` });
+        }
+        await db.collection(name).deleteMany({});
+        if (documents.length) {
+          await db.collection(name).insertMany(documents as Record<string, unknown>[]);
+        }
+        collectionCount += 1;
+        recordCount += documents.length;
+      }
+      res.json({ restored: true, collectionCount, recordCount });
+    } catch (error) {
+      console.error("Could not restore admin backup.", error);
+      res.status(500).json({ error: "Unable to restore backup right now" });
+    }
+  });
+
   router.get("/api/admin/operations/:module", requireAdminOperationPermission("view"), async (req, res) => {
     if (!isAdminOperationModule(req.params.module)) return res.status(400).json({ error: "Operation module is invalid" });
     try {
@@ -359,7 +416,8 @@ function requireAdminOperationPermission(action: "view" | "edit") {
       module === "variants" || module === "stock-alerts" ? "products"
         : module === "seo" || module === "notifications" ? "content"
           : ["returns", "shipping", "payments", "abandoned-carts"].includes(module) ? "orders"
-            : "dashboard";
+            : ["suppliers", "gst-tax", "bulk-import-export", "backup-restore"].includes(module) ? "settings"
+              : "dashboard";
     return requireAdminPermission(section, action)(req, res, next);
   };
 }

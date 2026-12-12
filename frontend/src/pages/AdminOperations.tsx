@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, Barcode, Bell, PackageCheck, Plus, RefreshCw, Truck } from "lucide-react";
+import { AlertTriangle, Barcode, Bell, Download, PackageCheck, Plus, RefreshCw, Truck } from "lucide-react";
 import { apiFetch } from "../lib/api";
 
 export type OperationModule =
@@ -10,7 +10,12 @@ export type OperationModule =
   | "payments"
   | "abandoned-carts"
   | "seo"
-  | "notifications";
+  | "notifications"
+  | "suppliers"
+  | "gst-tax"
+  | "activity-logs"
+  | "bulk-import-export"
+  | "backup-restore";
 
 type OperationRecord = {
   id: string;
@@ -51,6 +56,13 @@ type CatalogProduct = {
   sizes: string[];
   colors: string[];
   status: "Active" | "Draft";
+};
+
+type StoredProduct = CatalogProduct & {
+  description: string;
+  compareAt: number | null;
+  mainCategoryId: string;
+  subcategoryId: string;
 };
 
 type AdminOrder = {
@@ -149,6 +161,55 @@ const moduleLabels: Record<OperationModule, { title: string; subtitle: string; s
     fields: [],
     noun: "order notification",
   },
+  suppliers: {
+    title: "Supplier Management",
+    subtitle: "Maintain supplier contacts, GST details, addresses and payment terms.",
+    statuses: ["Active", "Inactive", "On hold"],
+    fields: [
+      { key: "contactName", label: "Supplier name", required: true },
+      { key: "email", label: "Email" },
+      { key: "phone", label: "Phone", required: true },
+      { key: "gstNumber", label: "GSTIN" },
+      { key: "address", label: "Address" },
+      { key: "paymentTerms", label: "Payment terms" },
+    ],
+    noun: "supplier",
+  },
+  "gst-tax": {
+    title: "GST & Tax Management",
+    subtitle: "Configure tax names, rates, HSN codes and effective dates.",
+    statuses: ["Active", "Inactive"],
+    fields: [
+      { key: "taxName", label: "Tax name", required: true },
+      { key: "taxRate", label: "Tax rate (%)", required: true, input: "number" },
+      { key: "hsnCode", label: "HSN / SAC code" },
+      { key: "gstIn", label: "GSTIN" },
+      { key: "state", label: "State" },
+      { key: "effectiveFrom", label: "Effective from" },
+    ],
+    noun: "tax rule",
+  },
+  "activity-logs": {
+    title: "Activity Logs",
+    subtitle: "Review administrator actions recorded in the admin operation log.",
+    statuses: ["Created", "Updated", "Deleted", "Signed in", "Exported"],
+    fields: [],
+    noun: "activity",
+  },
+  "bulk-import-export": {
+    title: "Bulk Import / Export",
+    subtitle: "Move product catalog records in and out of the store using CSV files.",
+    statuses: ["Completed", "Failed", "Pending"],
+    fields: [],
+    noun: "import",
+  },
+  "backup-restore": {
+    title: "Backup & Restore",
+    subtitle: "Download a MongoDB collection snapshot or restore an approved backup file.",
+    statuses: ["Completed", "Failed", "Scheduled"],
+    fields: [],
+    noun: "backup",
+  },
 };
 
 function getErrorMessage(payload: unknown, fallback: string) {
@@ -159,6 +220,38 @@ function getErrorMessage(payload: unknown, fallback: string) {
 
 function formatCurrency(value: number) {
   return `₹${value.toLocaleString("en-IN")}`;
+}
+
+function parseCsv(text: string) {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let value = "";
+  let quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === '"' && quoted && text[index + 1] === '"') {
+      value += '"';
+      index += 1;
+    } else if (char === '"') {
+      quoted = !quoted;
+    } else if (char === "," && !quoted) {
+      row.push(value);
+      value = "";
+    } else if ((char === "\n" || char === "\r") && !quoted) {
+      if (char === "\r" && text[index + 1] === "\n") index += 1;
+      row.push(value);
+      if (row.some((item) => item !== "")) rows.push(row);
+      row = [];
+      value = "";
+    } else {
+      value += char;
+    }
+  }
+  row.push(value);
+  if (row.some((item) => item !== "")) rows.push(row);
+  if (!rows.length) return [];
+  const headers = rows[0].map((header) => header.trim());
+  return rows.slice(1).map((cells) => Object.fromEntries(headers.map((header, index) => [header, cells[index]?.trim() || ""])));
 }
 
 function getRecordTitle(module: OperationModule, metadata: Record<string, string | number | boolean>) {
@@ -390,6 +483,131 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
     }
   };
 
+  const exportProductsCsv = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      const response = await apiFetch("/api/admin/products", { cache: "no-store" });
+      const payload = await response.json().catch(() => []);
+      if (!response.ok) throw new Error(getErrorMessage(payload, "Unable to export products."));
+      const productsToExport = payload as StoredProduct[];
+      const headers = ["name", "description", "price", "compareAt", "image", "stock", "sizes", "colors", "status", "mainCategoryId", "subcategoryId"];
+      const escape = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+      const lines = [
+        headers.join(","),
+        ...productsToExport.map((product) => headers.map((header) => {
+          const value = header === "sizes" || header === "colors"
+            ? (product as unknown as Record<string, unknown>)[header] instanceof Array
+              ? ((product as unknown as Record<string, unknown>)[header] as string[]).join("|")
+              : ""
+            : (product as unknown as Record<string, unknown>)[header];
+          return escape(value);
+        }).join(",")),
+      ];
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `tribull-products-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to export products.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const importProductsCsv = async (file: File | undefined) => {
+    if (!file) return;
+    setSaving(true);
+    setError("");
+    try {
+      const rows = parseCsv(await file.text());
+      if (!rows.length) throw new Error("The CSV file contains no product rows.");
+      let imported = 0;
+      for (const row of rows) {
+        const price = Number(row.price);
+        const stock = Number(row.stock);
+        const compareAt = row.compareAt ? Number(row.compareAt) : null;
+        if (!row.name || !row.image || !row.mainCategoryId || !row.subcategoryId || !Number.isFinite(price) || !Number.isFinite(stock)) {
+          throw new Error(`Row "${row.name || "unnamed"}" is missing required product fields.`);
+        }
+        const response = await apiFetch("/api/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: row.name,
+            description: row.description || "",
+            price,
+            compareAt,
+            image: row.image,
+            stock,
+            sizes: (row.sizes || "").split("|").map((item) => item.trim()).filter(Boolean),
+            colors: (row.colors || "").split("|").map((item) => item.trim()).filter(Boolean),
+            status: row.status === "Draft" ? "Draft" : "Active",
+            mainCategoryId: row.mainCategoryId,
+            subcategoryId: row.subcategoryId,
+          }),
+        });
+        const payload = await response.json().catch(() => undefined);
+        if (!response.ok) throw new Error(getErrorMessage(payload, `Unable to import "${row.name}".`));
+        imported += 1;
+      }
+      await load();
+      setError("");
+      window.alert(`${imported} product${imported === 1 ? "" : "s"} imported.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to import products.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const exportBackup = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      const response = await apiFetch("/api/admin/backup/export", { cache: "no-store" });
+      if (!response.ok) throw new Error(getErrorMessage(await response.json().catch(() => undefined), "Unable to export backup."));
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `tribull-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to export backup.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const restoreBackup = async (file: File | undefined) => {
+    if (!file) return;
+    if (!window.confirm("Restore this backup? Existing data in the allowed backup collections will be replaced.")) return;
+    setSaving(true);
+    setError("");
+    try {
+      const payload = JSON.parse(await file.text()) as unknown;
+      const response = await apiFetch("/api/admin/backup/restore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => undefined);
+      if (!response.ok) throw new Error(getErrorMessage(result, "Unable to restore backup."));
+      const restored = result as { collectionCount: number; recordCount: number };
+      await load();
+      window.alert(`Backup restored: ${restored.collectionCount} collections, ${restored.recordCount} records.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to restore backup.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const deleteRecord = async (record: OperationRecord) => {
     if (!canEdit || !window.confirm(`Delete "${record.title}"?`)) return;
     setSaving(true);
@@ -557,6 +775,37 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
   );
 
   const renderModuleContent = () => {
+    if (module === "bulk-import-export") {
+      return (
+        <div className="admin-operation-list">
+          <article className="admin-operation-record">
+            <div className="admin-operation-record__heading"><div><strong>Export product catalog</strong><span>Download all saved catalog records as CSV.</span></div></div>
+            <div className="admin-operation-record__footer"><span>CSV template includes category IDs, sizes and colors.</span><button type="button" className="admin-primary-button" disabled={saving} onClick={() => void exportProductsCsv()}><Download size={14} />Export CSV</button></div>
+          </article>
+          <article className="admin-operation-record">
+            <div className="admin-operation-record__heading"><div><strong>Import product catalog</strong><span>Create products from a CSV file. Existing products are not updated.</span></div></div>
+            <label className="admin-operation-form">CSV file<input type="file" accept=".csv,text/csv" disabled={saving} onChange={(event) => void importProductsCsv(event.target.files?.[0])} /></label>
+            <p>Required columns: name, description, price, compareAt, image, stock, sizes, colors, status, mainCategoryId, subcategoryId.</p>
+          </article>
+        </div>
+      );
+    }
+
+    if (module === "backup-restore") {
+      return (
+        <div className="admin-operation-list">
+          <article className="admin-operation-record">
+            <div className="admin-operation-record__heading"><div><strong>Create backup</strong><span>Download approved application collections as a JSON snapshot.</span></div></div>
+            <div className="admin-operation-record__footer"><span>Passwords and account session collections are excluded.</span><button type="button" className="admin-primary-button" disabled={saving} onClick={() => void exportBackup()}><Download size={14} />Download backup</button></div>
+          </article>
+          <article className="admin-operation-record">
+            <div className="admin-operation-record__heading"><div><strong>Restore backup</strong><span>Replace matching collection data with a previously downloaded snapshot.</span></div></div>
+            <label className="admin-operation-form">Backup JSON<input type="file" accept=".json,application/json" disabled={saving} onChange={(event) => void restoreBackup(event.target.files?.[0])} /></label>
+          </article>
+        </div>
+      );
+    }
+
     if (module === "stock-alerts") {
       return (
         <>
@@ -671,6 +920,10 @@ export default function AdminOperations({ module, canEdit }: { module: Operation
           ) : <div className="admin-empty-state"><strong>No paid order notifications yet.</strong><span>New alerts will appear here after a customer’s payment is confirmed.</span></div>}
         </>
       );
+    }
+
+    if (module === "suppliers" || module === "gst-tax" || module === "activity-logs") {
+      return renderRecordList();
     }
 
     const productById = new Map(products.map((product) => [product.id, product]));
